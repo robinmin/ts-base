@@ -101,6 +101,27 @@ export async function verifyPromotedMonorepo(tmp: string): Promise<void> {
     }
 }
 
+/** The dual entries `packages/lib/package.json`'s exports map points consumers at. */
+const LIB_DIST_ARTIFACTS = ['index.js', 'index.d.ts', 'browser.js', 'browser.d.ts'];
+
+/** Verify a freshly promoted lib project's publishable artifact. */
+export async function verifyPromotedLib(tmp: string): Promise<void> {
+    await runGeneratedGate('build', () => $`bun run build`.cwd(tmp).quiet());
+
+    // The root build/smoke:dist proxy through `bun run --if-present --filter './packages/*'`,
+    // which exits 0 when the filter matches nothing. Assert the emit landed so a mis-wired
+    // filter fails here instead of passing vacuously and shipping an empty package.
+    for (const artifact of LIB_DIST_ARTIFACTS) {
+        if (!(await Bun.file(`${tmp}/packages/lib/dist/${artifact}`).exists())) {
+            throw new Error(`lib build emitted no packages/lib/dist/${artifact} — is the workspace filter wired?`);
+        }
+    }
+
+    // dist/ is what consumers import, not src/ — this is the only gate that catches an emit
+    // whose ESM specifiers Node cannot resolve.
+    await runGeneratedGate('smoke:dist', () => $`bun run smoke:dist`.cwd(tmp).quiet());
+}
+
 /**
  * Create the real smoke-test runner that rsyncs the repo, runs setup, installs,
  * and checks. Exported so tests can verify the shell commands are formed correctly.
@@ -125,7 +146,9 @@ export function createRealRunner(projectRoot: string): (mode: Mode, tmp: string)
         await $`bun run lint`.cwd(tmp).quiet();
         await $`bun run typecheck`.cwd(tmp).quiet();
         await $`bun run test`.cwd(tmp).quiet();
-        if (mode === 'lib' || mode === 'cli' || mode === 'app') {
+        if (mode === 'lib') {
+            await verifyPromotedLib(tmp);
+        } else if (mode === 'cli' || mode === 'app') {
             await $`bun run build`.cwd(tmp).quiet();
         }
         const gitStatus = await $`git status --porcelain`.cwd(tmp).quiet();

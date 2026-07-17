@@ -46,7 +46,7 @@ Before setup the template ships four modes side by side:
 | Mode   | Source             | Result                                                              |
 | ------ | ------------------ | ------------------------------------------------------------------- |
 | `app`  | `src-app/`         | Bun workspace with `apps/app` and shared `packages/{config,utils}`  |
-| `lib`  | `src-lib/`         | Publishable TypeScript library in `src/`                            |
+| `lib`  | `src-lib/`         | Bun workspace with one publishable package `packages/lib`           |
 | `cli`  | `src-cli/`         | Bun workspace with `apps/cli` and shared `packages/{config,utils}`  |
 | `mono` | `src-monorepo/`    | Bun workspaces with `apps/{server,web,cli}` and shared `packages/{api,config,db,utils}` |
 
@@ -159,7 +159,6 @@ Use this rule when convergence finds reusable code:
 ```
 scripts/
   ts-base.ts                  Unified CLI entrypoint (all subcommands)
-  _modes.ts                   Mode-specific script blocks
   lib/
     logger.ts                 Structured-output logger (Bun.write, silent flag)
   divergence/                 Project setup modules
@@ -180,7 +179,7 @@ scripts/
 tests/
   scripts/ -> ../scripts/tests   Symlink to satisfy Spur's require-corresponding-test convention
 src-app/                      Application workspace scaffold
-src-lib/                      Library scaffold
+src-lib/                      Library workspace scaffold
 src-cli/                      CLI workspace scaffold
 src-monorepo/                 Monorepo scaffold
 ```

@@ -29,8 +29,6 @@ import {
     normalizePromotedScopeImports,
     parseCleanupFlags,
     parseModeArg,
-    patchLib,
-    promoteTsconfig,
     readPackageJson,
     writeLibExtras,
     writePackageJson,
@@ -199,90 +197,6 @@ describe('normalizePromotedScopeImports', () => {
 });
 
 // ============================================================================
-// patchLib
-// ============================================================================
-
-describe('patchLib', () => {
-    it('sets private to false and type to module', () => {
-        const pkg: Record<string, unknown> = {};
-        patchLib(pkg);
-        expect(pkg.private).toBe(false);
-        expect(pkg.type).toBe('module');
-    });
-
-    it('sets version to 0.0.0 when missing', () => {
-        const pkg: Record<string, unknown> = {};
-        patchLib(pkg);
-        expect(pkg.version).toBe('0.0.0');
-    });
-
-    it('preserves existing version', () => {
-        const pkg: Record<string, unknown> = { version: '1.2.3' };
-        patchLib(pkg);
-        expect(pkg.version).toBe('1.2.3');
-    });
-
-    it('sets exports with . and ./browser entries', () => {
-        const pkg: Record<string, unknown> = {};
-        patchLib(pkg);
-        const exports = pkg.exports as Record<string, unknown>;
-        expect(exports).toBeDefined();
-        expect(exports['.']).toBeDefined();
-        expect(exports['./browser']).toBeDefined();
-    });
-
-    it('sets types, browser, sideEffects, files', () => {
-        const pkg: Record<string, unknown> = {};
-        patchLib(pkg);
-        expect(pkg.types).toBe('./dist/index.d.ts');
-        expect(pkg.browser).toBe('./dist/browser.js');
-        expect(pkg.sideEffects).toBe(false);
-        expect(pkg.files).toEqual(['dist']);
-    });
-
-    it('removes size-limit key', () => {
-        const pkg: Record<string, unknown> = { 'size-limit': [{ limit: '10KB' }] };
-        patchLib(pkg);
-        expect(pkg['size-limit']).toBeUndefined();
-    });
-
-    it('removes zod from dependencies', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { zod: '^3' },
-        };
-        patchLib(pkg);
-        expect(pkg.dependencies).toBeUndefined();
-    });
-
-    it('keeps other dependencies when removing zod', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { zod: '^3', 'some-lib': '^1' },
-        };
-        patchLib(pkg);
-        const deps = pkg.dependencies as Record<string, string>;
-        expect(deps.zod).toBeUndefined();
-        expect(deps['some-lib']).toBe('^1');
-    });
-
-    it('adds typescript to peerDependencies', () => {
-        const pkg: Record<string, unknown> = {};
-        patchLib(pkg);
-        const peer = pkg.peerDependencies as Record<string, string>;
-        expect(peer.typescript).toBe('>=5.4 <7');
-    });
-
-    it('preserves existing peerDependencies', () => {
-        const pkg: Record<string, unknown> = {
-            peerDependencies: { react: '^18' },
-        };
-        patchLib(pkg);
-        const peer = pkg.peerDependencies as Record<string, string>;
-        expect(peer.react).toBe('^18');
-        expect(peer.typescript).toBe('>=5.4 <7');
-    });
-});
-
-// ============================================================================
 // readPackageJson / writePackageJson (integration — temp dir)
 // ============================================================================
 
@@ -326,52 +240,6 @@ describe('readPackageJson / writePackageJson', () => {
 });
 
 // ============================================================================
-// promoteTsconfig (integration — temp dir)
-// ============================================================================
-
-describe('promoteTsconfig', () => {
-    const tmpRoots: string[] = [];
-
-    async function tempDir(): Promise<string> {
-        const t = await mkdtemp(join(tmpdir(), 'setup-test-tsconfig-'));
-        tmpRoots.push(t);
-        return t;
-    }
-
-    afterAll(async () => {
-        await Promise.all(tmpRoots.map((t) => rm(t, { recursive: true, force: true })));
-    });
-
-    it('promotes app tsconfig and removes extras', async () => {
-        const root = await tempDir();
-        await writeFile(join(root, 'tsconfig.app.json'), '{"extends":"./tsconfig.base"}');
-        await writeFile(join(root, 'tsconfig.lib.json'), 'should-be-removed');
-        await writeFile(join(root, 'tsconfig.template.json'), 'should-be-removed');
-
-        await promoteTsconfig(root, 'app');
-
-        const result = await parseJsonFile(join(root, 'tsconfig.json'));
-        expect(result).toEqual({ extends: './tsconfig.base' });
-
-        expect(await Bun.file(join(root, 'tsconfig.app.json')).exists()).toBe(false);
-        expect(await Bun.file(join(root, 'tsconfig.lib.json')).exists()).toBe(false);
-        expect(await Bun.file(join(root, 'tsconfig.template.json')).exists()).toBe(false);
-    });
-
-    it('promotes lib tsconfig', async () => {
-        const root = await tempDir();
-        await writeFile(join(root, 'tsconfig.lib.json'), '{"compilerOptions":{"outDir":"dist"}}');
-        await writeFile(join(root, 'tsconfig.app.json'), 'should-be-removed');
-        await writeFile(join(root, 'tsconfig.template.json'), 'should-be-removed');
-
-        await promoteTsconfig(root, 'lib');
-
-        const result = await parseJsonFile(join(root, 'tsconfig.json'));
-        expect(result).toEqual({ compilerOptions: { outDir: 'dist' } });
-    });
-});
-
-// ============================================================================
 // writeLibExtras (integration — temp dir)
 // ============================================================================
 
@@ -388,48 +256,57 @@ describe('writeLibExtras', () => {
         await Promise.all(tmpRoots.map((t) => rm(t, { recursive: true, force: true })));
     });
 
-    it('promotes lib extras with scope + version substitution', async () => {
+    /** Mirror the shape setupWorkspace hands writeLibExtras: scaffold configs still in
+     * src-lib/, packages/ already promoted to the root. Returns the srcRoot path. */
+    async function scaffold(root: string): Promise<string> {
+        const srcRoot = join(root, 'src-lib');
+        await mkdir(srcRoot, { recursive: true });
+        await mkdir(join(root, 'packages', 'lib'), { recursive: true });
+        await writeFile(join(srcRoot, 'release-please-config.json'), '{"packages":{"packages/lib":{}}}');
+        await writeFile(join(srcRoot, '.release-please-manifest.json'), '{"packages/lib":"0.0.0"}');
+        await writeFile(join(srcRoot, 'jsr.json'), '{"name":"@SCOPE/mylib","version":"0.0.0"}');
+        await writeFile(
+            join(root, 'packages', 'lib', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }),
+        );
+        return srcRoot;
+    }
+
+    it('promotes release configs to the workspace root with scope + version substitution', async () => {
         const root = await tempDir();
-        await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@myorg/my-lib', version: '2.5.1' }));
-        const srcDir = join(root, 'src');
-        await mkdir(srcDir);
+        const srcRoot = await scaffold(root);
 
-        await writeFile(join(srcDir, 'release-please-config.json'), '{"packages":{".":{}}}');
-        await writeFile(join(srcDir, '.release-please-manifest.json'), '{".":"0.0.0"}');
-        await writeFile(join(srcDir, 'jsr.json'), '{"name":"@SCOPE/mylib","version":"0.0.0"}');
+        await writeLibExtras(root, srcRoot, '2.5.1', 'myorg');
 
-        await writeLibExtras(root);
-
-        // release-please-config.json promoted unchanged
-        const rpConfig = await parseJsonFile(join(root, 'release-please-config.json'));
-        expect(rpConfig).toEqual({ packages: { '.': {} } });
-
-        // .release-please-manifest.json gets version substitution
-        expect(await parseJsonFile(join(root, '.release-please-manifest.json'))).toEqual({ '.': '2.5.1' });
-
-        // jsr.json gets scope + version substitution
-        const jsr = await parseJsonFile(join(root, 'jsr.json'));
-        expect(jsr).toEqual({ name: '@myorg/mylib', version: '2.5.1' });
-
-        // Source files removed
-        expect(await Bun.file(join(srcDir, 'release-please-config.json')).exists()).toBe(false);
-        expect(await Bun.file(join(srcDir, '.release-please-manifest.json')).exists()).toBe(false);
-        expect(await Bun.file(join(srcDir, 'jsr.json')).exists()).toBe(false);
+        // release-please-config.json promoted unchanged — it already targets packages/lib
+        expect(await parseJsonFile(join(root, 'release-please-config.json'))).toEqual({
+            packages: { 'packages/lib': {} },
+        });
+        expect(await parseJsonFile(join(root, '.release-please-manifest.json'))).toEqual({ 'packages/lib': '2.5.1' });
+        expect(await parseJsonFile(join(root, 'jsr.json'))).toEqual({ name: '@myorg/mylib', version: '2.5.1' });
     });
 
-    it('defaults version to 0.0.0 when package.json has no version', async () => {
+    it('pins packages/lib to the promoted version so release-please tracks the published package', async () => {
         const root = await tempDir();
-        await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'my-lib' }));
-        const srcDir = join(root, 'src');
-        await mkdir(srcDir);
-        await writeFile(join(srcDir, '.release-please-manifest.json'), '{".":"0.0.0"}');
-        await writeFile(join(srcDir, 'release-please-config.json'), '{}');
-        await writeFile(join(srcDir, 'jsr.json'), '{"name":"@SCOPE/mylib","version":"0.0.0"}');
+        const srcRoot = await scaffold(root);
 
-        await writeLibExtras(root);
+        await writeLibExtras(root, srcRoot, '2.5.1', 'myorg');
 
-        const manifest = await parseJsonFile(join(root, '.release-please-manifest.json'));
-        expect(manifest).toEqual({ '.': '0.0.0' });
+        // The manifest is release-please's record of what packages/lib is currently at; if the
+        // two disagree the first release computes its bump from the wrong base version.
+        const manifest = (await parseJsonFile(join(root, '.release-please-manifest.json'))) as Record<string, string>;
+        const libPkg = (await parseJsonFile(join(root, 'packages', 'lib', 'package.json'))) as { version: string };
+        expect(libPkg.version).toBe('2.5.1');
+        expect(manifest['packages/lib']).toBe(libPkg.version);
+    });
+
+    it('defaults to 0.0.0 when the template package.json carries no version', async () => {
+        const root = await tempDir();
+        const srcRoot = await scaffold(root);
+
+        await writeLibExtras(root, srcRoot, '0.0.0', 'myorg');
+
+        expect(await parseJsonFile(join(root, '.release-please-manifest.json'))).toEqual({ 'packages/lib': '0.0.0' });
     });
 });
 
@@ -473,8 +350,6 @@ describe('runSetupDirect (app mode)', () => {
         // package.json with name needed for deriveScope + capabilities
         await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'my-test-app' }));
         // tsconfig variants
-        await writeFile(join(root, 'tsconfig.app.json'), '{}');
-        await writeFile(join(root, 'tsconfig.lib.json'), '{}');
         await writeFile(join(root, 'tsconfig.template.json'), '{}');
         // Workflow dirs
         await mkdir(join(root, '.github'), { recursive: true });
@@ -495,7 +370,7 @@ describe('runSetupDirect (app mode)', () => {
         await writeFile(join(root, 'bun.lock'), '');
         // Scripts dir with removable files
         await mkdir(join(root, 'scripts'), { recursive: true });
-        for (const s of ['setup.ts', '_modes.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
             await writeFile(join(root, 'scripts', s), `// ${s}\n`);
         }
         // Agent capabilities dir
@@ -608,34 +483,35 @@ describe('runSetupDirect (lib mode)', () => {
         await Promise.all(tmpRoots.map((t) => rm(t, { recursive: true, force: true })));
     });
 
+    /** Minimal mirror of the src-lib workspace scaffold: a single publishable
+     * packages/lib plus shared tooling, and no apps/ (lib ships no deployable). */
     async function scaffoldLib(root: string): Promise<void> {
-        await mkdir(join(root, 'src-lib'), { recursive: true });
-        await writeFile(join(root, 'src-lib', 'index.ts'), 'export {};\n');
-        await writeFile(join(root, 'src-lib', 'internal.ts'), 'export {};\n');
-        // writeLibExtras needs these in src/
-        await mkdir(join(root, 'src-lib', 'src'), { recursive: true }); // wait — no
-        // writeLibExtras reads from root/src/ AFTER promotion
-        // Actually, writeLibExtras reads from root/src/X, but it's called
-        // after setupFlat does mv src-lib → src. Then writeLibExtras reads from
-        // the promoted src/ dir. So I need to have the files in src-lib/src/
-        // or the files get moved.
-        // Actually: setupFlat does mv src-lib → src. Then writeLibExtras
-        // reads from root/src/release-please-config.json etc.
-        // So I need: src-lib/release-please-config.json (gets moved to src/)
-        await writeFile(join(root, 'src-lib', 'release-please-config.json'), '{}');
-        await writeFile(join(root, 'src-lib', '.release-please-manifest.json'), '{".":"0.0.0"}');
+        await mkdir(join(root, 'src-lib', 'packages', 'lib', 'src'), { recursive: true });
+        await mkdir(join(root, 'src-lib', 'packages', 'lib', 'tests'), { recursive: true });
+        await mkdir(join(root, 'src-lib', 'tooling', 'typescript'), { recursive: true });
+        await writeFile(
+            join(root, 'src-lib', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/root', private: true, workspaces: ['packages/*'] }),
+        );
+        await writeFile(
+            join(root, 'src-lib', 'packages', 'lib', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }),
+        );
+        await writeFile(join(root, 'src-lib', 'packages', 'lib', 'src', 'index.ts'), 'export {};\n');
+        await writeFile(join(root, 'src-lib', 'packages', 'lib', 'src', 'internal.ts'), 'export {};\n');
+        await writeFile(join(root, 'src-lib', 'packages', 'lib', 'tests', 'internal.test.ts'), '// test\n');
+        await writeFile(join(root, 'src-lib', 'tooling', 'typescript', 'base.json'), '{"compilerOptions":{}}');
+        // Release configs live at the scaffold root and are promoted to the repo root.
+        await writeFile(join(root, 'src-lib', 'release-please-config.json'), '{"packages":{"packages/lib":{}}}');
+        await writeFile(join(root, 'src-lib', '.release-please-manifest.json'), '{"packages/lib":"0.0.0"}');
         await writeFile(join(root, 'src-lib', 'jsr.json'), '{"name":"@SCOPE/lib","version":"0.0.0"}');
         // Drop scaffolds
         await mkdir(join(root, 'src-app'));
         await mkdir(join(root, 'src-cli'));
         await mkdir(join(root, 'src-monorepo'));
-        await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@test/lib' }));
-        await writeFile(join(root, 'tsconfig.lib.json'), '{}');
-        await writeFile(join(root, 'tsconfig.app.json'), '{}');
+        await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@test/lib', version: '1.4.0' }));
+        await writeFile(join(root, 'tsconfig.json'), '{}');
         await writeFile(join(root, 'tsconfig.template.json'), '{}');
-        // tsdown + build for lib cleanup
-        await writeFile(join(root, 'tsdown.config.ts'), '');
-        await writeFile(join(root, 'tsconfig.build.json'), '');
         await mkdir(join(root, '.github'), { recursive: true });
         for (const m of ['app', 'lib', 'cli', 'mono']) {
             await mkdir(join(root, '.github', `workflows-${m}`), { recursive: true });
@@ -652,7 +528,6 @@ describe('runSetupDirect (lib mode)', () => {
         await mkdir(join(root, 'scripts'), { recursive: true });
         for (const s of [
             'setup.ts',
-            '_modes.ts',
             'clean.ts',
             'test-setup.ts',
             'ensure-scaffold-installs.ts',
@@ -665,17 +540,66 @@ describe('runSetupDirect (lib mode)', () => {
         await writeFile(join(root, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
     }
 
-    it('runs lib-mode setup end to end', async () => {
+    it('promotes the lib workspace and leaves no flat src/ behind', async () => {
         const root = await tempDir();
         await scaffoldLib(root);
 
         const code = await runSetupDirect('lib', { noDb: false, noConfig: false }, root);
         expect(code).toBe(0);
 
-        // src-lib promoted to src/
-        expect(await Bun.file(join(root, 'src', 'index.ts')).exists()).toBe(true);
-        // Fix scripts kept for lib mode (only removed for non-lib)
-        expect(await Bun.file(join(root, 'scripts', 'fix-dist-esm-extensions.ts')).exists()).toBe(true);
+        expect(await Bun.file(join(root, 'packages', 'lib', 'src', 'index.ts')).exists()).toBe(true);
+        expect(await Bun.file(join(root, 'packages', 'lib', 'tests', 'internal.test.ts')).exists()).toBe(true);
+        expect(await Bun.file(join(root, 'tooling', 'typescript', 'base.json')).exists()).toBe(true);
+        // The flat layout is retired: promotion must not leave a src/ root behind.
+        expect(await Bun.file(join(root, 'src', 'index.ts')).exists()).toBe(false);
+        expect(await Bun.file(join(root, 'src-lib')).exists()).toBe(false);
+    });
+
+    it('moves the dist build tools into packages/lib, where their dist/ lives', async () => {
+        const root = await tempDir();
+        await scaffoldLib(root);
+
+        await runSetupDirect('lib', { noDb: false, noConfig: false }, root);
+
+        // smoke-dist-imports.ts resolves dist/ relative to its own parent dir, so leaving it
+        // at the repo root would make it look for a dist/ that the package build never emits.
+        for (const s of ['fix-dist-esm-extensions.ts', 'smoke-dist-imports.ts']) {
+            expect(await Bun.file(join(root, 'packages', 'lib', 'scripts', s)).exists()).toBe(true);
+            expect(await Bun.file(join(root, 'scripts', s)).exists()).toBe(false);
+        }
+    });
+
+    it('promotes release + jsr configs to the workspace root, scoped and version-pinned', async () => {
+        const root = await tempDir();
+        await scaffoldLib(root);
+
+        await runSetupDirect('lib', { noDb: false, noConfig: false }, root);
+
+        expect(await parseJsonFile(join(root, 'release-please-config.json'))).toEqual({
+            packages: { 'packages/lib': {} },
+        });
+        // The template's version carries onto the publishable package, and release-please's
+        // manifest must agree with it or the first release bumps from the wrong base.
+        expect(await parseJsonFile(join(root, '.release-please-manifest.json'))).toEqual({ 'packages/lib': '1.4.0' });
+        expect(await parseJsonFile(join(root, 'jsr.json'))).toEqual({ name: '@test/lib', version: '1.4.0' });
+        const libPkg = (await parseJsonFile(join(root, 'packages', 'lib', 'package.json'))) as { version: string };
+        expect(libPkg.version).toBe('1.4.0');
+    });
+
+    it('makes the repo root a private workspace root that keeps the project name', async () => {
+        const root = await tempDir();
+        await scaffoldLib(root);
+
+        await runSetupDirect('lib', { noDb: false, noConfig: false }, root);
+
+        const rootPkg = (await parseJsonFile(join(root, 'package.json'))) as {
+            name: string;
+            private: boolean;
+            workspaces: string[];
+        };
+        expect(rootPkg.name).toBe('@test/lib');
+        expect(rootPkg.private).toBe(true);
+        expect(rootPkg.workspaces).toEqual(['packages/*']);
     });
 });
 
@@ -707,8 +631,6 @@ describe('runSetupDirect (cli mode)', () => {
         await writeFile(join(root, 'src-cli', 'apps', 'cli', 'index.ts'), 'export {};');
         await writeFile(join(root, 'src-cli', 'packages', 'utils', 'index.ts'), 'export {};');
         await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@test/cli' }));
-        await writeFile(join(root, 'tsconfig.app.json'), '{}');
-        await writeFile(join(root, 'tsconfig.lib.json'), '{}');
         await writeFile(join(root, 'src-cli', 'package.json'), JSON.stringify({ name: 'cli-root' }));
         await mkdir(join(root, '.github'), { recursive: true });
         for (const m of ['app', 'lib', 'cli', 'mono']) {
@@ -726,7 +648,6 @@ describe('runSetupDirect (cli mode)', () => {
         await mkdir(join(root, 'scripts'), { recursive: true });
         for (const s of [
             'setup.ts',
-            '_modes.ts',
             'clean.ts',
             'test-setup.ts',
             'ensure-scaffold-installs.ts',
@@ -835,8 +756,6 @@ describe('runSetup (CLI entry)', () => {
         await mkdir(join(root, 'src-cli'));
         await mkdir(join(root, 'src-monorepo'));
         await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'my-app' }));
-        await writeFile(join(root, 'tsconfig.app.json'), '{}');
-        await writeFile(join(root, 'tsconfig.lib.json'), '{}');
         await writeFile(join(root, 'tsconfig.template.json'), '{}');
         await mkdir(join(root, '.github'), { recursive: true });
         for (const m of ['app', 'lib', 'cli', 'mono']) {
@@ -852,7 +771,7 @@ describe('runSetup (CLI entry)', () => {
         }
         await writeFile(join(root, 'bun.lock'), '');
         await mkdir(join(root, 'scripts'), { recursive: true });
-        for (const s of ['setup.ts', '_modes.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
             await writeFile(join(root, 'scripts', s), `// ${s}\n`);
         }
         await mkdir(join(root, '.claude', 'skills', 'example'), { recursive: true });

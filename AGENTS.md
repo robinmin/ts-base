@@ -12,7 +12,7 @@ Guidance for AI coding agents working in this repository. `CLAUDE.md` and `GEMIN
 The repository still ships **four modes** side by side; `bun run setup` keeps one and removes the rest:
 
 - **Application** (`src-app/`) — a Bun-workspaces layout with a `Bun.serve` HTTP server in `apps/app` and shared `packages/{config,utils}`. Promoted to the repo root on setup.
-- **Library** (`src-lib/`) — a publishable package (`internal.ts` runtime-agnostic core, `index.ts` Node entry, `browser.ts` browser entry), built with `tsc` plus the Bun dist ESM extension fixer. Flat single-package layout → `src/`.
+- **Library** (`src-lib/`) — a Bun-workspaces layout with a single publishable package `packages/lib` (`internal.ts` runtime-agnostic core, `index.ts` Node entry, `browser.ts` browser entry) and shared `tooling/typescript`, built with `tsc` plus the Bun dist ESM extension fixer. Promoted to the repo root on setup; no `apps/` (lib ships no deployable).
 - **CLI** (`src-cli/`) — a Bun-workspaces layout with a Commander-based CLI in `apps/cli` and shared `packages/{config,utils}`. Promoted to the repo root on setup.
 - **Monorepo** (`src-monorepo/`) — a Bun-workspaces layout promoted to the repo root: `apps/{server,web,cli}` and `packages/{api,config,db,utils}`. Workspaces reference each other by the project scope (`@<scope>/*`), derived from the root `package.json` name; the `@SCOPE/` placeholder in every `package.json` and `.ts`/`.tsx` source file is rewritten in place.
 
@@ -94,9 +94,7 @@ bun run test       # bun test with coverage
 bun run spur-check # lint + Spur pre-check + test + Spur post-check
 ```
 
-Mode-specific: app has `start`/`dev`; lib has `build` (`tsc` + Bun dist extension fixer) and `smoke:dist`; cli and monorepo proxy `dev`/`build`/`test`/`typecheck` through dependency-aware Bun `--filter` commands across all workspaces.
-
-App's `dev`/`build`/`test`/`typecheck` scripts use the same workspace filters; `start` targets `apps/app`.
+All four modes proxy `dev`/`build`/`test`/`typecheck` through dependency-aware Bun `--filter` commands across their workspaces. Mode-specific on top of that: app has `start` (targets `apps/app`); lib adds `smoke:dist`, and its `build` (`tsc` + Bun dist extension fixer) runs inside `packages/lib`.
 
 ## Verification gate (all must pass before "done")
 
@@ -104,14 +102,14 @@ App's `dev`/`build`/`test`/`typecheck` scripts use the same workspace filters; `
 2. `bun run test` passes; no test skipped, `.skip`'d, or commented out to go green.
 3. For changes touching architecture, template policy, or convergence rules, run `bun run spur-check` when Spur is available.
 4. `git status` shows only intentional changes.
-5. Lib mode only: `bun run build` and `bun run smoke:dist` succeed.
-6. App / CLI / Monorepo mode only: `bun run build` succeeds through Bun workspace filters.
+5. `bun run build` succeeds through Bun workspace filters.
+6. Lib mode only: `bun run smoke:dist` succeeds against the emitted `packages/lib/dist/`.
 
 If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--force`, or new `biome-ignore` suppressions added solely to silence the gate.
 
 ## Testing
 
-- Tests live in `tests/` next to the code (`src*/tests/*.test.ts`, or `<workspace>/tests/*.test.ts` in app/cli/monorepo modes), using `bun:test`.
+- Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts` — e.g. `packages/lib/tests/`, `apps/app/tests/`), using `bun:test`.
 - Coverage target is **line ≥ 90% and function ≥ 90% in aggregate** (`bunfig.toml`'s `coverageThreshold`). Bun does not yet enforce per-file thresholds; treat per-file as an aspirational target reviewed at PR time.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies (e.g. the RNG in `getRandomId`) to keep tests deterministic.
 

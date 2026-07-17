@@ -4,9 +4,18 @@ Guidance for AI coding agents working in this repository. `CLAUDE.md` and `GEMIN
 
 ## Project
 
-Bun + TypeScript + Biome library. Flat single-package layout — `src/` is the source root, `tests/` sits alongside.
+Bun + TypeScript + Biome library. Bun-workspaces layout with a single publishable package:
 
-- **Entry points:** `src/internal.ts` (runtime-agnostic core), `src/index.ts` (Node/Bun, uses `node:crypto`), `src/browser.ts` (browser, uses Web Crypto). Built with `tsc` to `dist/`, then patched by the Bun dist ESM extension fixer.
+```
+packages/lib/          the published package — src/, tests/, scripts/, dist/
+tooling/typescript/    shared tsconfig base every package extends
+```
+
+The repo root is a **private workspace root**: it is never published, and proxies `build`/`test`/
+`typecheck` to the packages through Bun `--filter`. `packages/lib/package.json` carries the
+publishable metadata (`exports`, `types`, `browser`, `sideEffects`, `files`, `peerDependencies`).
+
+- **Entry points:** `packages/lib/src/internal.ts` (runtime-agnostic core), `packages/lib/src/index.ts` (Node/Bun, uses `node:crypto`), `packages/lib/src/browser.ts` (browser, uses Web Crypto). Built with `tsc` to `packages/lib/dist/`, then patched by the Bun dist ESM extension fixer.
 - **Package manager / test runner:** Bun `1.3.14`. No npm/pnpm/yarn.
 - **Lint + format:** Biome `2.4.16`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install.
@@ -59,7 +68,7 @@ touches a command/config/schema keeps `04_DESIGN.md` in sync in the **same commi
 - `interface` for object shapes, `type` for unions/intersections.
 - Imports/exports are auto-sorted by Biome — don't hand-order them.
 - `any` is an **error** (`noExplicitAny`). Narrow the type; if unavoidable, justify with `// biome-ignore`.
-- TS source imports use extensionless relative specifiers (e.g. `import { x } from './foo'`). `scripts/fix-dist-esm-extensions.ts` patches emitted `dist/*.js` specifiers for Node-compatible ESM.
+- TS source imports use extensionless relative specifiers (e.g. `import { x } from './foo'`). `packages/lib/scripts/fix-dist-esm-extensions.ts` patches emitted `dist/*.js` specifiers for Node-compatible ESM.
 
 ## Commands
 
@@ -85,7 +94,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 
 ## Testing
 
-- Tests live in `tests/` next to the code (`src/tests/*.test.ts`), using `bun:test`.
+- Tests live in `tests/` next to the code they cover (`packages/lib/tests/*.test.ts`), using `bun:test`.
 - Coverage target is **line >= 90% and function >= 90% in aggregate** (`coverageThreshold` in `bunfig.toml`).
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies (e.g. the RNG in `getRandomId`) to keep tests deterministic.
 
@@ -100,7 +109,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Conventions & boundaries
 
 - Conventional Commits required (`feat:`, `fix:`, `docs:`, `chore:`, ...). Breaking changes go in a `BREAKING CHANGE:` footer; release-please drives versioning.
-- Keep `src/internal.ts` runtime-agnostic — no `node:*` or browser-only APIs there. Put Node-only code in `index.ts`, browser-only in `browser.ts`.
+- Keep `packages/lib/src/internal.ts` runtime-agnostic — no `node:*` or browser-only APIs there. Put Node-only code in `index.ts`, browser-only in `browser.ts`.
 - `vendors/` is reference-only — **never modify** files there.
 - Never commit secrets, `.env*`, or credentials. Never edit `.github/workflows/` without approval.
 - Surgical changes only: touch what the task needs; no drive-by refactors, no speculative abstractions, no comments that restate what the code already says.

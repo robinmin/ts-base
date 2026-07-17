@@ -56,7 +56,7 @@ A Bun + TypeScript + Biome **application** — a single deployable HTTP service.
 
 **Date:** 2026-07-16 · **Supersedes:** ADR-001 (flat single-package layout).
 
-**Decision.** App mode promotes a workspace-based layout: source under `apps/app/src/`, shared packages in `packages/{config,utils}`, shared tooling in `tooling/typescript`. Bun workspaces (`apps/*`, `packages/*`) with dependency-aware scripts (`bun run --filter`). `scripts/divergence/setup.ts` routes app through the same `setupWorkspace` function as cli/mono; `setupFlat` is lib-only.
+**Decision.** App mode promotes a workspace-based layout: source under `apps/app/src/`, shared packages in `packages/{config,utils}`, shared tooling in `tooling/typescript`. Bun workspaces (`apps/*`, `packages/*`) with dependency-aware scripts (`bun run --filter`). `scripts/divergence/setup.ts` routes app through the same `setupWorkspace` function as cli/mono.
 
 **Rationale.** The flat layout optimized for "one deployable, no shared library" — but app mode was the odd one out in `setup.ts` (a parallel `setupFlat` branch alongside `setupWorkspace` for cli/mono). Promoting app to a workspace collapses three divergence paths into one, sharing the cli/mono conventions (`packages/config`, `packages/utils`, `tooling/typescript`) and removing a class of "why does app behave differently" drift. The deployable boundary stays clear (`apps/app`); the workspace overhead is justified because the divergence path is now shared, not duplicated.
 
@@ -64,7 +64,7 @@ A Bun + TypeScript + Biome **application** — a single deployable HTTP service.
 
 - App-mode `package.json` scripts move to dependency-aware `bun run --filter` invocations — the root no longer carries a flat `dev`/`build`/`test` script.
 - `--no-db` removes `apps/app/src/db.example.ts`; `--no-config` strips the `packages/config` dependency and rewrites `apps/app/src/index.ts` to a minimal entry (`MINIMAL_APP_ENTRY`).
-- The flat `setupFlat` path remains only for lib mode (which still ships a single package by design — see ADR-001's original rationale).
+- The flat `setupFlat` path survived for lib mode only. **Update (2026-07-17, task 0030):** lib moved to a workspace too, so `setupFlat` was deleted — `setupWorkspace` is now the single promotion path for all four modes.
 - AGENTS-app.md describes the workspace layout; tests live per-package under `apps/app/tests/`.
 
 ---

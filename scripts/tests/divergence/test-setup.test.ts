@@ -20,6 +20,7 @@ import {
     runTestSetup,
     testEachMode,
     validateModes,
+    verifyPromotedLib,
     verifyPromotedMonorepo,
 } from '../../divergence/test-setup';
 
@@ -189,8 +190,6 @@ describe('createRealRunner', () => {
         const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
         await writeFile(join(scaffoldRoot, '.prototools'), protoContents);
         await mkdir(join(scaffoldRoot, 'src-monorepo'));
-        await writeFile(join(scaffoldRoot, 'tsconfig.app.json'), '{}');
-        await writeFile(join(scaffoldRoot, 'tsconfig.lib.json'), '{}');
         await writeFile(join(scaffoldRoot, 'tsconfig.template.json'), '{}');
         for (const m of ['app', 'lib', 'cli', 'mono']) {
             await mkdir(join(scaffoldRoot, '.github', `workflows-${m}`), { recursive: true });
@@ -205,7 +204,7 @@ describe('createRealRunner', () => {
         }
         await writeFile(join(scaffoldRoot, 'bun.lock'), '');
         await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
-        for (const s of ['setup.ts', '_modes.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
             await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
         }
         await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
@@ -247,8 +246,6 @@ describe('createRealRunner', () => {
         await writeFile(join(scaffoldRoot, 'package.json'), JSON.stringify({ name: 'runner-test' }));
         const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
         await writeFile(join(scaffoldRoot, '.prototools'), protoContents);
-        await writeFile(join(scaffoldRoot, 'tsconfig.app.json'), '{}');
-        await writeFile(join(scaffoldRoot, 'tsconfig.lib.json'), '{}');
         await writeFile(join(scaffoldRoot, 'tsconfig.template.json'), '{}');
         for (const m of ['app', 'lib', 'cli', 'mono']) {
             await mkdir(join(scaffoldRoot, '.github', `workflows-${m}`), { recursive: true });
@@ -263,7 +260,7 @@ describe('createRealRunner', () => {
         }
         await writeFile(join(scaffoldRoot, 'bun.lock'), '');
         await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
-        for (const s of ['setup.ts', '_modes.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
             await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
         }
         await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
@@ -271,6 +268,95 @@ describe('createRealRunner', () => {
         const runner = createRealRunner(scaffoldRoot);
         const work = await tempDir();
         await expect(runner('mono', work)).resolves.toBeUndefined();
+    }, 120000);
+
+    /** A ts-base copy whose `src-lib` promotes into a workspace with stubbed gates. `emits` is the
+     * dist artifact list the stub `build` writes, standing in for the real `tsc` emit. */
+    async function scaffoldLibRepo(emits: string[]): Promise<string> {
+        const root = await tempDir();
+        await mkdir(join(root, 'src-lib', 'packages', 'lib'), { recursive: true });
+        await mkdir(join(root, 'src-lib', 'tooling', 'typescript'), { recursive: true });
+        await writeFile(join(root, 'src-lib', 'tooling', 'typescript', 'base.json'), '{}');
+        const emit = emits.map((a) => `await Bun.write(${JSON.stringify(`packages/lib/dist/${a}`)}, "//")`).join(';');
+        await writeFile(
+            join(root, 'src-lib', 'package.json'),
+            JSON.stringify({
+                name: '@test/lib-root',
+                private: true,
+                workspaces: ['packages/*'],
+                scripts: {
+                    lint: "bun -e ''",
+                    typecheck: "bun -e ''",
+                    test: "bun -e ''",
+                    format: "bun -e ''",
+                    build: `bun -e '${emit}'`,
+                    'smoke:dist': "bun -e ''",
+                },
+            }),
+        );
+        await writeFile(
+            join(root, 'src-lib', 'packages', 'lib', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }),
+        );
+        // writeLibExtras reads all three from src-lib/ and promotes them to the workspace root.
+        await writeFile(join(root, 'src-lib', 'release-please-config.json'), JSON.stringify({ packages: {} }));
+        await writeFile(
+            join(root, 'src-lib', '.release-please-manifest.json'),
+            JSON.stringify({ 'packages/lib': '0.0.0' }),
+        );
+        await writeFile(join(root, 'src-lib', 'jsr.json'), JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }));
+
+        for (const d of ['src-app', 'src-cli', 'src-monorepo']) {
+            await mkdir(join(root, d));
+        }
+        await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'runner-test', version: '1.2.3' }));
+        const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
+        await writeFile(join(root, '.prototools'), protoContents);
+        await writeFile(join(root, 'tsconfig.template.json'), '{}');
+        for (const m of ['app', 'lib', 'cli', 'mono']) {
+            await mkdir(join(root, '.github', `workflows-${m}`), { recursive: true });
+            await writeFile(join(root, '.github', `workflows-${m}`, 'ci.yml'), `# ${m}\n`);
+            await writeFile(join(root, `AGENTS-${m}.md`), `# AGENTS ${m}\n`);
+        }
+        await mkdir(join(root, 'docs'), { recursive: true });
+        for (const m of ['app', 'lib', 'cli', 'mono']) {
+            await writeFile(join(root, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
+        }
+        await writeFile(join(root, 'bun.lock'), '');
+        // Mirrors the real repo's `dist` entry: the build emits into packages/lib/dist after the
+        // baseline commit, so without this the runner's final git-dirty check trips on it.
+        await writeFile(join(root, '.gitignore'), 'node_modules\ndist\n');
+        await mkdir(join(root, 'scripts'), { recursive: true });
+        // promoteLibBuildScripts `mv`s the two build tools into packages/lib/scripts.
+        for (const s of [
+            'setup.ts',
+            'clean.ts',
+            'test-setup.ts',
+            'ensure-scaffold-installs.ts',
+            'fix-dist-esm-extensions.ts',
+            'smoke-dist-imports.ts',
+        ]) {
+            await writeFile(join(root, 'scripts', s), `// ${s}\n`);
+        }
+        await mkdir(join(root, '.claude', 'skills', 'example'), { recursive: true });
+        await writeFile(join(root, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
+        return root;
+    }
+
+    it('passes quality gates for a valid lib scaffold', async () => {
+        const runner = createRealRunner(
+            await scaffoldLibRepo(['index.js', 'index.d.ts', 'browser.js', 'browser.d.ts']),
+        );
+        await expect(runner('lib', await tempDir())).resolves.toBeUndefined();
+    }, 120000);
+
+    it('routes lib mode through the dist-artifact gate, not the plain build branch', async () => {
+        // The load-bearing wiring assertion: cli/app only run `build`, which a workspace filter
+        // matching nothing satisfies with exit 0. Lib must reach verifyPromotedLib's artifact
+        // check instead, so an empty emit fails here. Rewiring lib into the cli/app branch
+        // silently drops smoke:dist and ships an empty package — this test is what catches it.
+        const runner = createRealRunner(await scaffoldLibRepo([]));
+        await expect(runner('lib', await tempDir())).rejects.toThrow('emitted no packages/lib/dist/index.js');
     }, 120000);
 });
 
@@ -380,5 +466,61 @@ describe('verifyPromotedMonorepo', () => {
         await $`git add -A`.cwd(tmp).quiet();
         await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
         await expect(verifyPromotedMonorepo(tmp)).rejects.toThrow();
+    });
+});
+
+// ============================================================================
+// verifyPromotedLib
+// ============================================================================
+
+describe('verifyPromotedLib', () => {
+    const ALL_ARTIFACTS = ['index.js', 'index.d.ts', 'browser.js', 'browser.d.ts'];
+
+    /** A promoted lib project whose `build` emits exactly `artifacts` into packages/lib/dist,
+     * standing in for the real `tsc` emit that the workspace filter drives. */
+    async function scaffoldLibProject(tmp: string, opts: { artifacts: string[]; smokeExits?: number }): Promise<void> {
+        await mkdir(join(tmp, 'packages', 'lib'), { recursive: true });
+        const emit = opts.artifacts
+            .map((a) => `await Bun.write(${JSON.stringify(`packages/lib/dist/${a}`)}, "//")`)
+            .join(';');
+        await writeFile(
+            join(tmp, 'package.json'),
+            JSON.stringify({
+                name: '@test/root',
+                scripts: {
+                    build: `bun -e '${emit}'`,
+                    'smoke:dist': `bun -e 'process.exit(${opts.smokeExits ?? 0})'`,
+                },
+            }),
+        );
+    }
+
+    it('passes when the build emits every entry the exports map points at', async () => {
+        const tmp = await tempDir();
+        await scaffoldLibProject(tmp, { artifacts: ALL_ARTIFACTS });
+        await verifyPromotedLib(tmp);
+    });
+
+    it('rejects a build that exits 0 but emits nothing', async () => {
+        const tmp = await tempDir();
+        // The root build proxies through `bun run --if-present --filter './packages/*'`, which
+        // exits 0 when the filter matches no package. Without the artifact check that silence
+        // reads as success and the mode ships an empty package.
+        await scaffoldLibProject(tmp, { artifacts: [] });
+        await expect(verifyPromotedLib(tmp)).rejects.toThrow('emitted no packages/lib/dist/index.js');
+    });
+
+    it('rejects a build that emits the Node entry but not the browser entry', async () => {
+        const tmp = await tempDir();
+        // Both entries are public surface (ADR-001's three-entry split), so a half-emit is a
+        // broken package even though `.` resolves.
+        await scaffoldLibProject(tmp, { artifacts: ['index.js', 'index.d.ts'] });
+        await expect(verifyPromotedLib(tmp)).rejects.toThrow('browser.js');
+    });
+
+    it('rejects when dist/ exists but Node cannot import it', async () => {
+        const tmp = await tempDir();
+        await scaffoldLibProject(tmp, { artifacts: ALL_ARTIFACTS, smokeExits: 1 });
+        await expect(verifyPromotedLib(tmp)).rejects.toThrow('smoke:dist');
     });
 });

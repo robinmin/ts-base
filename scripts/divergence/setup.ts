@@ -1,7 +1,6 @@
 import { readdir, rm, symlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { $ } from 'bun';
-import { LIB_SCRIPTS } from '../_modes';
 import { pruneModeScopedCapabilities, wireAgentSkillsSymlink } from '../agent-convergence/capabilities';
 import type { Mode } from '../agent-convergence/types';
 import { logger } from '../lib/logger';
@@ -24,7 +23,10 @@ interface PackageJson {
 
 type CleanupFlags = { noDb: boolean; noConfig: boolean };
 
-const JS_EXT = '.js';
+// Dist build tools promoted into packages/lib rather than left at the repo root:
+// smoke-dist-imports.ts resolves the dist/ it imports relative to its own parent
+// directory, so it only finds the build output from inside the package.
+const LIB_BUILD_SCRIPTS = ['fix-dist-esm-extensions.ts', 'smoke-dist-imports.ts'];
 
 function fail(message: string): never {
     logger.error(message);
@@ -95,57 +97,36 @@ const server = Bun.serve({
 con${''}sole.info(\`Server running at http://localhost:\${server.port}\`);
 `;
 
-/** Mutate a package.json object for library mode: set exports, strip zod, add TS peer dep. */
-export function patchLib(pkg: PackageJson): void {
-    pkg.scripts = LIB_SCRIPTS;
-
-    pkg.private = false;
-    pkg.version ??= '0.0.0';
-    pkg.type = 'module';
-    pkg.exports = {
-        '.': {
-            import: `./dist/index${JS_EXT}`,
-            types: './dist/index.d.ts',
-        },
-        './browser': {
-            import: `./dist/browser${JS_EXT}`,
-            types: './dist/browser.d.ts',
-        },
-    };
-    pkg.types = './dist/index.d.ts';
-    pkg.browser = `./dist/browser${JS_EXT}`;
-    pkg.sideEffects = false;
-    pkg.files = ['dist'];
-    delete pkg['size-limit'];
-
-    if (pkg.dependencies?.zod) {
-        delete pkg.dependencies.zod;
-        if (Object.keys(pkg.dependencies).length === 0) {
-            delete pkg.dependencies;
-        }
-    }
-    pkg.peerDependencies = {
-        ...pkg.peerDependencies,
-        typescript: '>=5.4 <7',
-    };
-}
-
-/** Promote lib release-config scaffolds from src/ to repo root with scope/version substitution. */
-export async function writeLibExtras(root: string): Promise<void> {
-    const pkg = await readPackageJson(root);
-    const version = (pkg.version as string | undefined) ?? '0.0.0';
-    const scope = deriveScope(pkg.name);
+/**
+ * Promote the lib scaffold's release configs from `src-lib/` to the repo root and pin the
+ * publishable package's version. release-please and jsr describe the single `packages/lib`
+ * package, so their configs sit at the workspace root while the version they track lives
+ * in `packages/lib/package.json` — the root package.json is a private workspace root and
+ * is never published. The scaffold copies are left in place; the caller drops `src-lib/`.
+ */
+export async function writeLibExtras(root: string, srcRoot: string, version: string, scope: string): Promise<void> {
     const moves: Array<[string, (text: string) => string]> = [
         ['release-please-config.json', (t) => t],
         ['.release-please-manifest.json', (t) => t.replaceAll('0.0.0', version)],
         ['jsr.json', (t) => t.replaceAll('@SCOPE/', `@${scope}/`).replaceAll('0.0.0', version)],
     ];
     for (const [name, transform] of moves) {
-        const srcPath = `${root}/src/${name}`;
-        const destPath = `${root}/${name}`;
-        const text = await Bun.file(srcPath).text();
-        await Bun.write(destPath, transform(text));
-        await rm(srcPath, { force: true });
+        const text = await Bun.file(`${srcRoot}/${name}`).text();
+        await Bun.write(`${root}/${name}`, transform(text));
+    }
+
+    const libPkgPath = `${root}/packages/lib/package.json`;
+    const libPkg = (await Bun.file(libPkgPath).json()) as PackageJson;
+    libPkg.version = version;
+    await Bun.write(libPkgPath, `${JSON.stringify(libPkg, null, 4)}\n`);
+}
+
+/** Move the dist build tools from the repo root into the package whose dist/ they operate on. */
+async function promoteLibBuildScripts(root: string): Promise<void> {
+    const dest = `${root}/packages/lib/scripts`;
+    await $`mkdir -p ${dest}`.quiet();
+    for (const name of LIB_BUILD_SCRIPTS) {
+        await $`mv ${root}/scripts/${name} ${dest}/${name}`.quiet();
     }
 }
 
@@ -159,16 +140,6 @@ async function moveWorkflows(root: string, mode: Mode): Promise<void> {
     await rm(`${root}/.github/workflows-lib`, { recursive: true, force: true });
     await rm(`${root}/.github/workflows-cli`, { recursive: true, force: true });
     await rm(`${root}/.github/workflows-mono`, { recursive: true, force: true });
-}
-
-/** Promote tsconfig.{mode}.json → tsconfig.json and remove unused tsconfig variants. */
-export async function promoteTsconfig(root: string, mode: 'app' | 'lib'): Promise<void> {
-    const src = `${root}/tsconfig.${mode}.json`;
-    const text = await Bun.file(src).text();
-    await Bun.write(`${root}/tsconfig.json`, text);
-    await rm(`${root}/tsconfig.app.json`, { force: true });
-    await rm(`${root}/tsconfig.lib.json`, { force: true });
-    await rm(`${root}/tsconfig.template.json`, { force: true });
 }
 
 async function applyScope(root: string, scope: string): Promise<void> {
@@ -236,16 +207,18 @@ async function resolveToolingSymlinks(srcTooling: string, realTooling: string): 
     await walk(srcTooling);
 }
 
-async function setupWorkspace(
-    root: string,
-    mode: 'app' | 'cli' | 'mono',
-    scope: string,
-    flags?: CleanupFlags,
-): Promise<void> {
-    const srcDir = mode === 'cli' ? 'src-cli' : mode === 'mono' ? 'src-monorepo' : 'src-app';
-    const srcRoot = `${root}/${srcDir}`;
+const SRC_DIRS: Record<Mode, string> = {
+    app: 'src-app',
+    lib: 'src-lib',
+    cli: 'src-cli',
+    mono: 'src-monorepo',
+};
 
-    for (const entry of ['apps', 'packages']) {
+async function setupWorkspace(root: string, mode: Mode, scope: string, flags?: CleanupFlags): Promise<void> {
+    const srcRoot = `${root}/${SRC_DIRS[mode]}`;
+
+    // Lib ships a single publishable package and no deployable, so it has no apps/.
+    for (const entry of mode === 'lib' ? ['packages'] : ['apps', 'packages']) {
         await $`mv ${srcRoot}/${entry} ${root}/${entry}`.quiet();
     }
     if (mode === 'cli') {
@@ -256,6 +229,13 @@ async function setupWorkspace(
     const wsPkg = (await Bun.file(`${srcRoot}/package.json`).json()) as PackageJson;
     wsPkg.name = flatPkg.name ?? 'app';
     await writePackageJson(root, wsPkg);
+
+    // `flatPkg` still holds the pre-promotion version (it was read before the workspace root
+    // package.json replaced it), and srcRoot still holds the release configs it is read for.
+    if (mode === 'lib') {
+        await writeLibExtras(root, srcRoot, flatPkg.version ?? '0.0.0', scope);
+        await promoteLibBuildScripts(root);
+    }
 
     // App-mode cleanup (before srcDir removal so @SCOPE placeholders are still present)
     if (mode === 'app' && flags) {
@@ -281,44 +261,12 @@ async function setupWorkspace(
     for (const dir of ['src-app', 'src-lib', 'src-cli', 'src-monorepo']) {
         await rm(`${root}/${dir}`, { recursive: true, force: true });
     }
+    // ts-base's own tsconfigs: the workspace packages each carry their own, extending tooling/.
     await rm(`${root}/tsconfig.json`, { force: true });
-    await rm(`${root}/tsconfig.app.json`, { force: true });
-    await rm(`${root}/tsconfig.lib.json`, { force: true });
+    await rm(`${root}/tsconfig.build.json`, { force: true });
     await rm(`${root}/tsconfig.template.json`, { force: true });
-    await rm(`${root}/tsdown.config.ts`, { force: true });
 
     await applyScope(root, scope);
-    await moveWorkflows(root, mode);
-}
-
-async function setupFlat(root: string, mode: 'lib', _flags: CleanupFlags): Promise<void> {
-    const keep = 'src-lib';
-    const drop = 'src-app';
-
-    if (!(await Bun.file(`${root}/${keep}/index.ts`).exists())) {
-        fail(`expected ${keep}/ to exist — is this an unmodified template checkout?`);
-    }
-
-    await $`mv ${root}/${keep} ${root}/src`.quiet();
-    await rm(`${root}/${drop}`, { recursive: true, force: true });
-    await rm(`${root}/src-cli`, { recursive: true, force: true });
-    await rm(`${root}/src-monorepo`, { recursive: true, force: true });
-
-    const pkg = await readPackageJson(root);
-    patchLib(pkg);
-    await writePackageJson(root, pkg);
-
-    if (mode === 'lib') {
-        await writeLibExtras(root);
-        await rm(`${root}/tsdown.config.ts`, { force: true });
-    } else {
-        await rm(`${root}/tsdown.config.ts`, { force: true });
-        await rm(`${root}/tsconfig.build.json`, { force: true });
-        await rm(`${root}/scripts/fix-dist-esm-extensions.ts`, { force: true });
-        await rm(`${root}/scripts/smoke-dist-imports.ts`, { force: true });
-    }
-
-    await promoteTsconfig(root, mode);
     await moveWorkflows(root, mode);
 }
 
@@ -364,12 +312,8 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
     const flags = parseCleanupFlags(args);
     logger.info(`Setting up in ${mode} mode...`);
 
-    if (mode === 'app' || mode === 'cli' || mode === 'mono') {
-        const scope = deriveScope((await readPackageJson(projectRoot)).name);
-        await setupWorkspace(projectRoot, mode, scope, flags);
-    } else {
-        await setupFlat(projectRoot, mode, flags);
-    }
+    const scope = deriveScope((await readPackageJson(projectRoot)).name);
+    await setupWorkspace(projectRoot, mode, scope, flags);
 
     // Drop unused AGENTS scaffolds, swap chosen one into place.
     for (const m of ['app', 'lib', 'cli', 'mono']) {
@@ -403,17 +347,9 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
 
     // Remove ts-base scaffolding scripts. Only touch files we own;
     // rmdir only if empty so user-added scripts survive.
-    const baseScripts = [
-        'setup.ts',
-        '_modes.ts',
-        'clean.ts',
-        'test-setup.ts',
-        'ensure-scaffold-installs.ts',
-        'ts-base.ts',
-    ];
-    const removable =
-        mode !== 'lib' ? [...baseScripts, 'fix-dist-esm-extensions.ts', 'smoke-dist-imports.ts'] : baseScripts;
-    for (const f of removable) {
+    // Lib promotes the dist build tools into packages/lib, so every mode drops the root copies.
+    const removable = ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts', 'ts-base.ts'];
+    for (const f of [...removable, ...LIB_BUILD_SCRIPTS]) {
         await rm(`${projectRoot}/scripts/${f}`, { force: true });
     }
     for (const d of ['agent-convergence', 'divergence', 'lib', 'tests']) {
@@ -449,12 +385,8 @@ export async function runSetupDirect(mode: Mode, flags: CleanupFlags, projectRoo
 
     logger.info(`Setting up in ${mode} mode...`);
 
-    if (mode === 'app' || mode === 'cli' || mode === 'mono') {
-        const scope = deriveScope((await readPackageJson(projectRoot)).name);
-        await setupWorkspace(projectRoot, mode, scope, flags);
-    } else {
-        await setupFlat(projectRoot, mode, flags);
-    }
+    const scope = deriveScope((await readPackageJson(projectRoot)).name);
+    await setupWorkspace(projectRoot, mode, scope, flags);
 
     for (const m of ['app', 'lib', 'cli', 'mono']) {
         if (m === mode) continue;
@@ -481,17 +413,9 @@ export async function runSetupDirect(mode: Mode, flags: CleanupFlags, projectRoo
 
     await rm(`${projectRoot}/bun.lock`, { force: true });
 
-    const baseScripts = [
-        'setup.ts',
-        '_modes.ts',
-        'clean.ts',
-        'test-setup.ts',
-        'ensure-scaffold-installs.ts',
-        'ts-base.ts',
-    ];
-    const removable =
-        mode !== 'lib' ? [...baseScripts, 'fix-dist-esm-extensions.ts', 'smoke-dist-imports.ts'] : baseScripts;
-    for (const f of removable) {
+    // Lib promotes the dist build tools into packages/lib, so every mode drops the root copies.
+    const removable = ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts', 'ts-base.ts'];
+    for (const f of [...removable, ...LIB_BUILD_SCRIPTS]) {
         await rm(`${projectRoot}/scripts/${f}`, { force: true });
     }
     for (const d of ['agent-convergence', 'divergence', 'lib', 'tests']) {

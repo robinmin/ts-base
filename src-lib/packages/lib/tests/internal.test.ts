@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { add, getRandomId, greet } from '../internal';
+import { add, getRandomId, greet } from '../src/internal';
 
 describe('add', () => {
     it('sums two numbers', () => {
