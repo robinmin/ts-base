@@ -13,7 +13,7 @@ const SCAFFOLDS = [
 export async function runScaffoldInstall(projectRoot: string): Promise<void> {
     for (const scaffold of SCAFFOLDS) {
         logger.info(`installing ${scaffold.dir} workspace deps…`);
-        await $`bun install --silent`.cwd(`${projectRoot}/${scaffold.dir}`).nothrow();
+        await $`bun install --silent --frozen-lockfile --offline`.cwd(`${projectRoot}/${scaffold.dir}`).nothrow();
 
         // Create @SCOPE/* → ../../packages/* symlinks. bun install should do this,
         // but some Bun versions treat @SCOPE as a literal scope and skip.

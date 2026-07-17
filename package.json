@@ -13,6 +13,7 @@
         "pretest": "bun run scripts/ts-base.ts ensure-scaffold-installs",
 
         "test": "NODE_ENV=test bun test --coverage --coverage-dir=.coverage --reporter=dots",
+        "test:integration": "NODE_ENV=test TS_BASE_TEST_INTEGRATION=1 bun test --coverage --coverage-dir=.coverage --reporter=dots",
         "test-pre-check": "spur rule run --preset recommended-pre-check --fail-on warning --verbose",
         "test-post-check": "spur rule run --preset recommended-post-check --fail-on warning --verbose",
         "spur-check": "bun run lint && bun run test-pre-check && bun run test && bun run test-post-check",

@@ -85,4 +85,9 @@ describe('runScaffoldInstall', () => {
         const content = await readFile(join(scopeDir, 'utils', 'marker.txt'), 'utf-8');
         expect(content).toBe('real');
     });
+
+    it('uses frozen offline installs for every scaffold', async () => {
+        const source = await readFile(join(import.meta.dir, '../../divergence/scaffold-install.ts'), 'utf-8');
+        expect(source.match(/\$`bun install[^`]*`/g)).toEqual(['$`bun install --silent --frozen-lockfile --offline`']);
+    });
 });

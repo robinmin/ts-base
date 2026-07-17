@@ -25,6 +25,7 @@ import {
 } from '../../divergence/test-setup';
 
 const tmpRoots: string[] = [];
+const RUN_INTEGRATION_TESTS = process.env.TS_BASE_TEST_INTEGRATION === '1';
 
 afterEach(async () => {
     await Promise.all(tmpRoots.splice(0).map((t) => rm(t, { recursive: true, force: true })));
@@ -400,78 +401,80 @@ describe('runGeneratedGate', () => {
 // verifyPromotedMonorepo — dirty git
 // ============================================================================
 
-describe('verifyPromotedMonorepo (dirty git)', () => {
-    it('throws when git status is dirty after promotion', async () => {
-        const tmp = await tempDir();
-        await mkdir(join(tmp, 'apps', 'server'), { recursive: true });
-        await writeFile(
-            join(tmp, 'package.json'),
-            JSON.stringify({
-                name: '@test/root',
-                scripts: {
-                    lint: "bun -e ''",
-                    typecheck: "bun -e ''",
-                    test: "bun -e ''",
-                    build: "bun -e ''",
-                },
-            }),
-        );
-        await writeFile(join(tmp, 'apps', 'server', 'package.json'), JSON.stringify({ name: '@test/server' }));
-        await $`bun install`.cwd(tmp).quiet();
-        await $`git init -q`.cwd(tmp).quiet();
-        await $`git add -A`.cwd(tmp).quiet();
-        await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
-        // Make the working tree dirty by creating an untracked file
-        await writeFile(join(tmp, 'untracked.ts'), '// new file\n');
-        await expect(verifyPromotedMonorepo(tmp)).rejects.toThrow('dirty git status');
-    });
-});
-
-describe('verifyPromotedMonorepo', () => {
-    it('passes when temp dir has no @SCOPE/ placeholder', async () => {
-        const tmp = await tempDir();
-        await mkdir(join(tmp, 'apps', 'server'), { recursive: true });
-        await writeFile(
-            join(tmp, 'package.json'),
-            JSON.stringify({
-                name: '@test/root',
-                scripts: {
-                    lint: "bun -e ''",
-                    typecheck: "bun -e ''",
-                    test: "bun -e ''",
-                    build: "bun -e ''",
-                },
-            }),
-        );
-        await writeFile(join(tmp, 'apps', 'server', 'package.json'), JSON.stringify({ name: '@test/server' }));
-        await $`bun install`.cwd(tmp).quiet();
-        await $`git init -q`.cwd(tmp).quiet();
-        await $`git add -A`.cwd(tmp).quiet();
-        await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
-        await verifyPromotedMonorepo(tmp);
+if (RUN_INTEGRATION_TESTS) {
+    describe('verifyPromotedMonorepo (dirty git)', () => {
+        it('throws when git status is dirty after promotion', async () => {
+            const tmp = await tempDir();
+            await mkdir(join(tmp, 'apps', 'server'), { recursive: true });
+            await writeFile(
+                join(tmp, 'package.json'),
+                JSON.stringify({
+                    name: '@test/root',
+                    scripts: {
+                        lint: "bun -e ''",
+                        typecheck: "bun -e ''",
+                        test: "bun -e ''",
+                        build: "bun -e ''",
+                    },
+                }),
+            );
+            await writeFile(join(tmp, 'apps', 'server', 'package.json'), JSON.stringify({ name: '@test/server' }));
+            await $`bun install`.cwd(tmp).quiet();
+            await $`git init -q`.cwd(tmp).quiet();
+            await $`git add -A`.cwd(tmp).quiet();
+            await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
+            // Make the working tree dirty by creating an untracked file
+            await writeFile(join(tmp, 'untracked.ts'), '// new file\n');
+            await expect(verifyPromotedMonorepo(tmp)).rejects.toThrow('dirty git status');
+        });
     });
 
-    it('fails when a generated-project gate fails', async () => {
-        const tmp = await tempDir();
-        await writeFile(
-            join(tmp, 'package.json'),
-            JSON.stringify({
-                name: '@test/root',
-                scripts: {
-                    lint: "bun -e 'process.exit(1)'",
-                    typecheck: "bun -e ''",
-                    test: "bun -e ''",
-                    build: "bun -e ''",
-                },
-            }),
-        );
-        await $`bun install`.cwd(tmp).quiet();
-        await $`git init -q`.cwd(tmp).quiet();
-        await $`git add -A`.cwd(tmp).quiet();
-        await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
-        await expect(verifyPromotedMonorepo(tmp)).rejects.toThrow();
+    describe('verifyPromotedMonorepo', () => {
+        it('passes when temp dir has no @SCOPE/ placeholder', async () => {
+            const tmp = await tempDir();
+            await mkdir(join(tmp, 'apps', 'server'), { recursive: true });
+            await writeFile(
+                join(tmp, 'package.json'),
+                JSON.stringify({
+                    name: '@test/root',
+                    scripts: {
+                        lint: "bun -e ''",
+                        typecheck: "bun -e ''",
+                        test: "bun -e ''",
+                        build: "bun -e ''",
+                    },
+                }),
+            );
+            await writeFile(join(tmp, 'apps', 'server', 'package.json'), JSON.stringify({ name: '@test/server' }));
+            await $`bun install`.cwd(tmp).quiet();
+            await $`git init -q`.cwd(tmp).quiet();
+            await $`git add -A`.cwd(tmp).quiet();
+            await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
+            await verifyPromotedMonorepo(tmp);
+        });
+
+        it('fails when a generated-project gate fails', async () => {
+            const tmp = await tempDir();
+            await writeFile(
+                join(tmp, 'package.json'),
+                JSON.stringify({
+                    name: '@test/root',
+                    scripts: {
+                        lint: "bun -e 'process.exit(1)'",
+                        typecheck: "bun -e ''",
+                        test: "bun -e ''",
+                        build: "bun -e ''",
+                    },
+                }),
+            );
+            await $`bun install`.cwd(tmp).quiet();
+            await $`git init -q`.cwd(tmp).quiet();
+            await $`git add -A`.cwd(tmp).quiet();
+            await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
+            await expect(verifyPromotedMonorepo(tmp)).rejects.toThrow();
+        });
     });
-});
+}
 
 // ============================================================================
 // verifyPromotedLib
