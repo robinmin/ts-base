@@ -95,7 +95,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code they cover (`packages/lib/tests/*.test.ts`), using `bun:test`.
-- Coverage target is **line >= 90% and function >= 90% in aggregate** (`coverageThreshold` in `bunfig.toml`).
+- Coverage requires **line >= 90% and function >= 90%**; `packages/lib/bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies (e.g. the RNG in `getRandomId`) to keep tests deterministic.
 
 ## Architecture decision record (binding)

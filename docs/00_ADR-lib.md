@@ -50,7 +50,7 @@ A Bun + TypeScript + Biome **publishable library**. The design optimizes for run
 
 **Rationale.** Conventional Commits drive semver bumps and changelog generation with no manual version edits. Dual-registry publish reaches both the npm and the Deno/JSR ecosystems from one source. release-please must see the whole repo to read commit history, so its config belongs at the root even though the package it versions is nested.
 
-**Consequences.** Commit discipline is load-bearing — `feat:`/`fix:` and `BREAKING CHANGE:` footers directly determine published versions. The manifest version and `packages/lib/package.json` version must agree, or the first release computes its bump from the wrong base — setup pins both at promotion time. The `size` gate must pass before release; exceeding it is an architectural signal, not a number to bump casually.
+**Consequences.** Commit discipline is load-bearing — `feat:`/`fix:` and `BREAKING CHANGE:` footers directly determine published versions. The manifest version and `packages/lib/package.json` version must agree, or the first release computes its bump from the wrong base — setup pins both at promotion time. release-please also updates root `jsr.json`; the workflow keys release detection to `packages/lib` and runs npm publication from that package rather than the private workspace root. The `size` gate must pass before release; exceeding it is an architectural signal, not a number to bump casually.
 
 ---
 
@@ -62,7 +62,7 @@ A Bun + TypeScript + Biome **publishable library**. The design optimizes for run
 
 **Rationale.** Lib was the last mode on a bespoke promotion path, which meant every divergence change had to be written and tested twice (`setupFlat` alongside `setupWorkspace`). Collapsing to one path removes that duplication and a class of "why does lib behave differently" drift, and it gives the library room to grow a second package without a re-layout. The workspace overhead is small because the divergence path is now shared rather than duplicated.
 
-**Consequences.** The repo root is no longer the published package — publishing must target `packages/lib`, and anything reading `./package.json` for the version reads the private root instead. The dist build tools live in `packages/lib/scripts/` because `smoke-dist-imports.ts` resolves `dist/` relative to its own parent directory. Root scripts proxy through `--if-present`, which exits 0 when a filter matches nothing, so the generated-project gate asserts the `dist/` artifacts exist rather than trusting a green build.
+**Consequences.** The repo root is no longer the published package — publishing must target `packages/lib`, and anything reading `./package.json` for the version reads the private root instead. Package-local test settings such as coverage thresholds live in `packages/lib/bunfig.toml`, because workspace scripts execute in that package cwd. The dist build tools live in `packages/lib/scripts/` because `smoke-dist-imports.ts` resolves `dist/` relative to its own parent directory. Root scripts proxy through `--if-present`, which exits 0 when a filter matches nothing, so the generated-project gate asserts the `dist/` artifacts exist rather than trusting a green build.
 
 ---
 

@@ -18,7 +18,7 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      release_created: ${{ steps.rp.outputs.release_created }}
+      release_created: ${{ steps.rp.outputs['packages/lib--release_created'] }}
     steps:
       - id: rp
         uses: googleapis/release-please-action@v4
@@ -44,6 +44,7 @@ jobs:
       - run: bun run test
 
       - name: publish to npm
+        working-directory: packages/lib
         run: |
           VERSION=$(bun --print "require('./package.json').version")
           if [[ "$VERSION" == *-* ]]; then

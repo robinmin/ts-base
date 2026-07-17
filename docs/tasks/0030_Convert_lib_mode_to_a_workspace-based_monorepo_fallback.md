@@ -12,7 +12,7 @@ priority: P1
 tags: []
 dependencies: ["0029"]
 created_at: "2026-07-16T12:55:00.000Z"
-updated_at: "2026-07-17T16:26:05.609Z"
+updated_at: "2026-07-17T17:00:59.033Z"
 ---
 
 ## 0030. Convert lib mode to a workspace-based monorepo fallback
@@ -173,16 +173,54 @@ Lib mode now promotes a Bun-workspaces layout through the same `setupWorkspace` 
 2. **`.github/workflows-lib/ci.yml` runs `bun run size`** — no `size` script or `size-limit` config exists in any mode. **Pre-existing** (`patchLib` already deleted `size-limit`), not introduced here. `AGENTS-lib.md`'s gate #4 and ADR-004 both still assert this gate; either implement the size budget or drop the claims.
 3. **Bun per-file coverage threshold** — empirically `bun run test` exits 1 when a single file drops under 90% even with the aggregate at 97.93%/99.74%, contradicting `AGENTS.md`'s "Bun does not yet enforce per-file thresholds". Observed on Bun 1.3.14; I could not confirm the mechanism against Bun's docs, so the claim is left unedited.
 ### Testing
+**Verdict: PASS**
 
-**Pipeline verify results**
+**Per-Requirement Traceability**
 
-- Verdict: UNKNOWN (from verdict artifact)
+| Req | Status | Evidence |
+|-----|--------|----------|
+| R1 | MET | `src-lib/package.json:4-27`; `src-lib/packages/lib/package.json:1-35`; `scripts/divergence/setup.ts:217-271`; `scripts/tests/divergence/setup.test.ts:571-585` |
+| R2 | MET | `src-lib/packages/lib/package.json:6-30`; `src-lib/release-please-config.json:1-13`; `.github/workflows-lib/release-please.yml:18-59`; `bun run test:setup lib` exit 0 verifies build artifacts and `smoke:dist` in the promoted project |
+| R3 | MET | `scripts/divergence/setup.ts:217-238`; `scripts/divergence/setup.ts:311-338`; generated-lib verification: `[lib] OK` |
+| R4 | MET | `AGENTS-lib.md:76-113`; `docs/00_ADR-lib.md:47-65` document the workspace, package-local coverage, and nested-package release boundaries |
+| R5 | MET | `scripts/tests/divergence/setup.test.ts:313-335,571-585`; `scripts/tests/divergence/test-setup.test.ts:506-545`; full suite: 225 pass, 0 fail |
 
-| Requirement | Status | Evidence |
-|-------------|--------|----------|
-| — | — | No requirements recorded; verify verdict UNKNOWN |
-- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
+**Acceptance Criteria Verification**
 
+| AC | Status | Evidence Type | Evidence |
+|----|--------|---------------|----------|
+| R1: promoted lib uses `packages/lib` + `tooling/typescript` with no flat `src/` | MET | command | `bun run test:setup lib` exit 0; promotion assertions at `scripts/tests/divergence/setup.test.ts:571-585` |
+| R2: generated `bun run build` and `bun run smoke:dist` exit 0 | MET | command | `bun run test:setup lib` exit 0; artifact/smoke gates at `scripts/divergence/test-setup.ts:134-147` |
+| R3: generated `bun run lint`, `bun run typecheck`, and `bun run test` exit 0 | MET | command | `bun run test:setup lib` exit 0; the real runner executes all three before `[lib] OK` |
+
+**Design Conformance**
+
+| Check | Status | Evidence |
+|-------|--------|----------|
+| design-conformance | pass | All approved claims DONE: sources/tests/scripts live under `packages/lib`; release configs and `jsr.json` stay at root; root scripts proxy workspace commands; unified `setupWorkspace` promotes lib without `apps/`; package build retains ESM fixer + smoke import. |
+| scope-creep | pass | Fixes are limited to the task's release, workspace coverage, generated verification, and authoritative lib documentation surfaces. |
+| evidence-rule-pass | pass | Every behavior-bearing AC has fresh command evidence from the generated lib project. |
+
+**SECUA Review (`--focus all`)**
+
+- Blocker/major findings: none after the bounded fix pass.
+- Security: Spur secret/unsafe-command/env-file rules passed; no credential material added.
+- Efficiency: no runtime production path or dependency added.
+- Correctness: package-scoped release output, npm working directory, JSR version sync, and package-local coverage thresholds are regression-tested.
+- Usability: generated verification fails with contextual paths when the coverage config is absent, invalid, or weak.
+- Architecture: implementation matches ADR-004/ADR-005 and keeps root orchestration separate from the publishable package.
+- Minor pre-existing advisory: the generated lib `size` gate still has no matching script/config; this does not block task 0030's stated requirements or AC.
+
+**Fresh Verification Evidence (2026-07-17)**
+
+| Command | Result |
+|---------|--------|
+| `bun run spur-check` | exit 0; lint/typecheck clean; 15 pre-check rules + 2 post-check rules passed; 225 tests passed, 0 failed; 99.85% functions / 98.37% lines |
+| `bun run test:setup lib` | exit 0; generated workspace setup, install, lint, typecheck, test, build, artifact checks, and `smoke:dist` completed; `[lib] OK` |
+| workflow/config syntax checks | exit 0; release workflow parsed as YAML and release/package configs parsed as JSON |
+| `git diff --check` | exit 0 |
+
+Coverage: 99.85% functions / 98.37% lines in the repository suite; generated lib enforces 90% line and function thresholds from `packages/lib/bunfig.toml`.
 ### Review
 **Scope.** Working-tree diff (0030 is uncommitted): `scripts/divergence/{setup.ts,test-setup.ts}`, `scripts/tests/divergence/*.test.ts`, the `src-lib/` flat→workspace conversion, `AGENTS{,-lib}.md`, `README.md`, `docs/00_ADR-{app,lib}.md`. Dimensions: functional + SECUA + architecture.
 

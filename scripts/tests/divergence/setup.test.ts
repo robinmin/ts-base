@@ -310,6 +310,30 @@ describe('writeLibExtras', () => {
     });
 });
 
+describe('lib release scaffold', () => {
+    const projectRoot = join(import.meta.dir, '..', '..', '..');
+
+    it('versions root jsr.json with the packages/lib release', async () => {
+        const config = (await parseJsonFile(join(projectRoot, 'src-lib', 'release-please-config.json'))) as {
+            'extra-files': Array<{ type: string; path: string; jsonpath: string }>;
+        };
+
+        expect(config['extra-files']).toContainEqual({
+            type: 'json',
+            path: 'jsr.json',
+            jsonpath: '$.version',
+        });
+    });
+
+    it('publishes the nested package only when packages/lib was released', async () => {
+        const workflow = await readFile(join(projectRoot, '.github', 'workflows-lib', 'release-please.yml'), 'utf-8');
+
+        expect(workflow).toContain("steps.rp.outputs['packages/lib--release_created']");
+        expect(workflow).toContain('working-directory: packages/lib');
+        expect(workflow).toContain('run: bunx jsr publish');
+    });
+});
+
 // ============================================================================
 // runSetupDirect — integration test with minimal scaffold
 // ============================================================================
@@ -500,6 +524,10 @@ describe('runSetupDirect (lib mode)', () => {
         await writeFile(join(root, 'src-lib', 'packages', 'lib', 'src', 'index.ts'), 'export {};\n');
         await writeFile(join(root, 'src-lib', 'packages', 'lib', 'src', 'internal.ts'), 'export {};\n');
         await writeFile(join(root, 'src-lib', 'packages', 'lib', 'tests', 'internal.test.ts'), '// test\n');
+        await writeFile(
+            join(root, 'src-lib', 'packages', 'lib', 'bunfig.toml'),
+            '[test]\ncoverageThreshold = { lines = 0.9, functions = 0.9 }\n',
+        );
         await writeFile(join(root, 'src-lib', 'tooling', 'typescript', 'base.json'), '{"compilerOptions":{}}');
         // Release configs live at the scaffold root and are promoted to the repo root.
         await writeFile(join(root, 'src-lib', 'release-please-config.json'), '{"packages":{"packages/lib":{}}}');
@@ -549,6 +577,7 @@ describe('runSetupDirect (lib mode)', () => {
 
         expect(await Bun.file(join(root, 'packages', 'lib', 'src', 'index.ts')).exists()).toBe(true);
         expect(await Bun.file(join(root, 'packages', 'lib', 'tests', 'internal.test.ts')).exists()).toBe(true);
+        expect(await Bun.file(join(root, 'packages', 'lib', 'bunfig.toml')).exists()).toBe(true);
         expect(await Bun.file(join(root, 'tooling', 'typescript', 'base.json')).exists()).toBe(true);
         // The flat layout is retired: promotion must not leave a src/ root behind.
         expect(await Bun.file(join(root, 'src', 'index.ts')).exists()).toBe(false);

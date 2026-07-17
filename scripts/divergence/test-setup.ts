@@ -103,9 +103,34 @@ export async function verifyPromotedMonorepo(tmp: string): Promise<void> {
 
 /** The dual entries `packages/lib/package.json`'s exports map points consumers at. */
 const LIB_DIST_ARTIFACTS = ['index.js', 'index.d.ts', 'browser.js', 'browser.d.ts'];
+const LIB_COVERAGE_CONFIG = 'packages/lib/bunfig.toml';
+
+interface LibCoverageConfig {
+    test?: {
+        coverageThreshold?: {
+            lines?: number;
+            functions?: number;
+        };
+    };
+}
 
 /** Verify a freshly promoted lib project's publishable artifact. */
 export async function verifyPromotedLib(tmp: string): Promise<void> {
+    const coverageFile = Bun.file(`${tmp}/${LIB_COVERAGE_CONFIG}`);
+    if (!(await coverageFile.exists())) {
+        throw new Error(`lib package has no ${LIB_COVERAGE_CONFIG} — workspace tests would skip coverage thresholds`);
+    }
+    let coverageConfig: LibCoverageConfig;
+    try {
+        coverageConfig = Bun.TOML.parse(await coverageFile.text()) as LibCoverageConfig;
+    } catch (error) {
+        throw new Error(`lib package has invalid ${LIB_COVERAGE_CONFIG}`, { cause: error });
+    }
+    const thresholds = coverageConfig.test?.coverageThreshold;
+    if (thresholds?.lines !== 0.9 || thresholds.functions !== 0.9) {
+        throw new Error(`${LIB_COVERAGE_CONFIG} must enforce 0.9 line and function coverage thresholds`);
+    }
+
     await runGeneratedGate('build', () => $`bun run build`.cwd(tmp).quiet());
 
     // The root build/smoke:dist proxy through `bun run --if-present --filter './packages/*'`,

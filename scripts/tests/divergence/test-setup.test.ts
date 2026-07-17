@@ -298,6 +298,10 @@ describe('createRealRunner', () => {
             join(root, 'src-lib', 'packages', 'lib', 'package.json'),
             JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }),
         );
+        await writeFile(
+            join(root, 'src-lib', 'packages', 'lib', 'bunfig.toml'),
+            '[test]\ncoverageThreshold = { lines = 0.9, functions = 0.9 }\n',
+        );
         // writeLibExtras reads all three from src-lib/ and promotes them to the workspace root.
         await writeFile(join(root, 'src-lib', 'release-please-config.json'), JSON.stringify({ packages: {} }));
         await writeFile(
@@ -480,6 +484,10 @@ describe('verifyPromotedLib', () => {
      * standing in for the real `tsc` emit that the workspace filter drives. */
     async function scaffoldLibProject(tmp: string, opts: { artifacts: string[]; smokeExits?: number }): Promise<void> {
         await mkdir(join(tmp, 'packages', 'lib'), { recursive: true });
+        await writeFile(
+            join(tmp, 'packages', 'lib', 'bunfig.toml'),
+            '[test]\ncoverageThreshold = { lines = 0.9, functions = 0.9 }\n',
+        );
         const emit = opts.artifacts
             .map((a) => `await Bun.write(${JSON.stringify(`packages/lib/dist/${a}`)}, "//")`)
             .join(';');
@@ -499,6 +507,20 @@ describe('verifyPromotedLib', () => {
         const tmp = await tempDir();
         await scaffoldLibProject(tmp, { artifacts: ALL_ARTIFACTS });
         await verifyPromotedLib(tmp);
+    });
+
+    it('rejects a package whose workspace tests cannot load coverage thresholds', async () => {
+        const tmp = await tempDir();
+        await scaffoldLibProject(tmp, { artifacts: ALL_ARTIFACTS });
+        await rm(join(tmp, 'packages', 'lib', 'bunfig.toml'));
+        await expect(verifyPromotedLib(tmp)).rejects.toThrow('workspace tests would skip coverage thresholds');
+    });
+
+    it('rejects a package-local config that does not enforce both thresholds', async () => {
+        const tmp = await tempDir();
+        await scaffoldLibProject(tmp, { artifacts: ALL_ARTIFACTS });
+        await writeFile(join(tmp, 'packages', 'lib', 'bunfig.toml'), '[test]\ncoverage = true\n');
+        await expect(verifyPromotedLib(tmp)).rejects.toThrow('must enforce 0.9 line and function coverage thresholds');
     });
 
     it('rejects a build that exits 0 but emits nothing', async () => {
