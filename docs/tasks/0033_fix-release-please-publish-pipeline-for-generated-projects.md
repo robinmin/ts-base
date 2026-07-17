@@ -3,7 +3,7 @@ template: issue
 schema_version: 1
 name: "Fix release-please publish pipeline for generated projects"
 description: ""
-status: done
+status: todo
 type: issue
 profile: standard
 feature_id: null
@@ -15,7 +15,7 @@ created_at: "2026-07-17T16:24:55.864Z"
 updated_at: "2026-07-17T18:13:43.942Z"
 ---
 
-## 0130. Fix release-please publish pipeline for generated projects
+## 0033. Fix release-please publish pipeline for generated projects
 
 ### Background
 

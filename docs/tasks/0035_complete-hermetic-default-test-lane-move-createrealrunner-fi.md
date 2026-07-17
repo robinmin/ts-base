@@ -15,9 +15,10 @@ created_at: "2026-07-17T22:33:23.349Z"
 updated_at: "2026-07-17T22:33:48.760Z"
 ---
 
-## 0129. Complete hermetic default test lane — move createRealRunner + fix fail-open
+## 0035. Complete hermetic default test lane — move createRealRunner + fix fail-open
 
 ### Background
+
 Task 0032 added a `test:integration` lane and gated the three explicit `bun install` sites in `scripts/tests/divergence/test-setup.test.ts`. Review found R3 PARTIAL — the default lane is still non-hermetic because:
 
 1. **Four `createRealRunner` tests** (lines 183-365) call network-capable `bun install --frozen-lockfile` through `scripts/divergence/test-setup.ts:93,161`. These were not moved to the integration lane.
@@ -38,6 +39,7 @@ R4. Verify `bun run test` passes fully offline (no network access) and `bun run 
 3. [ ] Set `TS_BASE_TEST_INTEGRATION=0` in default `test` script; add sentinel.
 4. [ ] Verify default lane hermeticity: `bun run test --offline` passes.
 5. [ ] Run `bun run autofix && bun run spur-check`.
+
 ### Requirements
 
 <!-- R-numbered expectations for the fix. Include repro/expected behavior if it helps traceability. -->

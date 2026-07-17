@@ -3,7 +3,7 @@ template: issue
 schema_version: 1
 name: "Fix per-package bunfig.toml coverage gate for workspace modes"
 description: ""
-status: done
+status: todo
 type: issue
 profile: standard
 feature_id: null

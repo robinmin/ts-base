@@ -12,7 +12,7 @@ priority: P2
 tags: ["bug"]
 dependencies: []
 created_at: "2026-07-17T04:57:53.739Z"
-updated_at: "2026-07-17T22:33:53.075Z"
+updated_at: "2026-07-17T23:07:31.950Z"
 ---
 
 ## 0032. Isolate network installs behind a test:integration lane
@@ -69,14 +69,53 @@ Feature: Hermetic default test lane
 The default `bun test` lane includes `scripts/tests/divergence/test-setup.test.ts`, which calls `await $\`bun install\`.cwd(tmp).quiet()\` at three sites (lines 330, 357, 378) to verify promoted project installation. These calls hit the network and depend on registry state, making the suite non-hermetic and susceptible to transient cold-cache failures (observed: 1 fail on first run, unreproduced in 16 subsequent runs).
 
 ### Testing
-**Pipeline verify results**
+**Standalone force re-verification — 2026-07-17**
 
-- Verdict: UNKNOWN (from verdict artifact)
+- Verdict: PASS after one bounded `--fix all` repair pass.
+- Historical scope: task implementation commit `3234dc5`; repair scope is the test-lane command surface, scaffold preparation, generated-project executor seam, tests, and authoritative documentation.
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| — | — | No requirements recorded; verify verdict UNKNOWN |
-- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
+| R1 | MET | `scripts/tests/divergence/test-setup.test.ts:28-49,263-577` fail-closes the lane selector, registers all seven install-capable cases only through `integrationTest`, and asserts the complete registration list; the three raw `bun install` sites are at lines 517, 544, and 565 inside the integration-only block. |
+| R2 | MET | `package.json:15-16` gives default and integration lanes the same coverage directory/reporter; `bun run test:integration` exited 0 with 234 pass / 0 fail and logged explicit installs for `src-app`, `src-cli`, and `src-monorepo`. |
+| R3 | MET | `package.json:13,15` runs filesystem-only pretest preparation with lane `0`; `scripts/divergence/scaffold-install.ts:18-42` installs only for explicit lane `1`, uses frozen lockfiles, and propagates contextual failures; generated-project shell actions are dynamically isolated behind `scripts/divergence/test-setup.ts:104-111` and `scripts/divergence/test-setup-executor.ts:12-68`. With the registry forced to `http://127.0.0.1:1`, `bun run test` exited 0 with 225 pass / 0 fail and no install log. |
+| R4 | MET | `AGENTS.md:86-95,111-116` documents the lane split and merge/tag guidance; `docs/04_DESIGN.md:18-22` records the authoritative command/environment behavior. |
+
+**Acceptance Criteria Verification**
+
+| AC | Status | Evidence Type | Evidence |
+|----|--------|---------------|----------|
+| Scenario: R1 Lane split | MET | command | `BUN_CONFIG_REGISTRY=http://127.0.0.1:1 bun run test` exited 0: 225 pass, 0 fail, 430 assertions; pretest emitted no scaffold-install activity. Invalid `TS_BASE_TEST_INTEGRATION` also exits non-zero before tests register. |
+| Scenario: R2 Integration lane | MET | command | `bun run test:integration` exited 0: explicit frozen installs ran for all three scaffolds, then 234 tests passed with 0 failures and 438 assertions. |
+
+**Design / Plan Conformance**
+
+| Check | Status | Evidence |
+|-------|--------|----------|
+| design-conformance | pass | Task has no separate Design section; all 5 Plan items are implemented, including a fail-closed lane selector, explicit frozen integration installs, offline proof, documentation, and full Spur verification. |
+| scope-creep | pass | Repair changes map directly to R1-R4 and the prior P1/P2 findings; the generated-action seam is the minimum architecture change needed to keep default coverage hermetic. |
+| evidence-rule-pass | pass | Both core Gherkin scenarios have fresh executable command evidence. |
+| cli-golden-path-present | pass | Both public root commands (`bun run test`, `bun run test:integration`) were exercised end to end. |
+
+**Fresh Gate Evidence**
+
+| Gate | Status | Evidence |
+|------|--------|----------|
+| offline-default-lane | pass | Invalid local registry probe + `bun run test`: 225 pass, 0 fail; 98.26% lines, 99.85% functions; no installs spawned. |
+| integration-lane | pass | `bun run test:integration`: 234 pass, 0 fail; 98.41% lines, 99.86% functions; shell executor 100% line/function coverage. |
+| lint | pass | `bun run lint`: Biome checked 146 files; root and scaffold TypeScript checks passed. |
+| spur-check | pass | `bun run spur-check`: all 15 pre-check rules, 225 default tests, coverage gate, and TSDoc gate passed. |
+| strict-structure | warn | `spur task check 0032 --json` passes with only the allowed deferred `feature_id` warning. |
+| template-root-build-contract | warn | Root `bun run build` exits 1 because the generator source package has no build script; this pre-existing process-doc mismatch is outside R1-R4. |
+
+**SECUA Review**
+
+- Blocker/major findings: none after repair.
+- Correctness: prior F1-F3 resolved; lane selection is explicit/fail-closed, install failures propagate with scaffold context, and all install-capable cases are registered by a checked sentinel.
+- Efficiency: default lane performs no dependency installation; network/process-heavy work is integration-only.
+- Security: no new secret, injection, permission, or unvalidated external-input surface; Bun tagged templates retain argument boundaries.
+- Usability: command behavior and failure messages name the lane, expected values, scaffold path, and frozen-lockfile expectation.
+- Architecture: generated-project planning is hermetically testable through `GeneratedProjectExecutor`; the real shell adapter is dynamically loaded only by the integration path and has a corresponding integration test.
 ### Review
 **Review outcome:** BLOCKED — functional traceability is PARTIAL and one correctness blocker remains.
 
