@@ -12,15 +12,17 @@ priority: P2
 tags: ["bug"]
 dependencies: []
 created_at: "2026-07-17T16:24:57.229Z"
-updated_at: "2026-07-17T17:56:50.802Z"
+updated_at: "2026-07-17T18:13:48.018Z"
 ---
 
-## 0131. Fix per-package bunfig.toml coverage gate for workspace modes
+## 0034. Fix per-package bunfig.toml coverage gate for workspace modes
 
 ### Background
+
 The workspace conversion (0030 lib mode, 0029 app mode) moved `bun test` invocations from the repo root into per-package directories (`packages/lib/`, `apps/app/`). The `bunfig.toml` with `coverageThreshold` lives only at the promoted root, but Bun does **not** walk up parent directories for `bunfig.toml` — it resolves relative to the **invocation cwd** (the package dir in a `--filter` proxy). This makes the 90/90 coverage gate silently vacuous in ALL workspace modes (app, cli, lib, mono).
 
 Confirmed on Bun 1.3.14 against a tree mirroring the promoted lib shape:
+
 - Root `bun run test` with threshold `0.99` and actual coverage 50% → exit 0 (gate never fires)
 - Same tree with `bunfig.toml` copied into `packages/lib/` → exit 1 (gate fires)
 
@@ -39,6 +41,7 @@ R4. Run `bun run autofix && bun run spur-check`.
 2. [ ] Add negative-control test: insert a deliberately uncovered function into a promoted project, assert `bun run test` exits 1.
 3. [ ] Update `AGENTS-lib.md:98` to correct the "in aggregate" claim.
 4. [ ] Run `bun run autofix && bun run spur-check`.
+
 ### Requirements
 
 <!-- R-numbered expectations for the fix. Include repro/expected behavior if it helps traceability. -->
@@ -80,7 +83,11 @@ R4. Run `bun run autofix && bun run spur-check`.
 <!-- Links to failing logs, related issues, tasks, docs, or external references. -->
 
 ### History
+
 - 2026-07-17T17:56:46.651Z backlog → todo (system)
 - 2026-07-17T17:56:47.964Z todo → wip (system)
 - 2026-07-17T17:56:49.517Z wip → testing (system)
 - 2026-07-17T17:56:50.802Z testing → done (system)
+- 2026-07-17T18:13:45.188Z todo → wip (system)
+- 2026-07-17T18:13:46.521Z wip → testing (system)
+- 2026-07-17T18:13:48.018Z testing → done (system)

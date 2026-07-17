@@ -12,7 +12,7 @@ priority: P1
 tags: []
 dependencies: ["0029"]
 created_at: "2026-07-16T12:55:00.000Z"
-updated_at: "2026-07-17T17:54:00.060Z"
+updated_at: "2026-07-17T18:06:56.128Z"
 ---
 
 ## 0031. Align CLI mode with the unified workspace promotion path
@@ -99,23 +99,51 @@ task closes that drift, mirroring the app conversion's ADR-005 supersede pattern
 The full `bun run build` / `bun run test:setup cli` real-promotion smoke (AC Scenario R2) is the pipeline's verify/test gate, not the implement step; the doc-only change carries no runtime surface of its own.
 
 ### Testing
-**Pipeline verify results**
+**Standalone force re-verification — 2026-07-17**
 
-- Verdict: PASS (from verdict artifact)
+- Verdict: PASS
+- Change scope: implementation commit `3203771` (`AGENTS-cli.md`, `docs/00_ADR-cli.md`, task record); current working tree was clean before verification.
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| R1 | MET | src-cli/package.json:6-9 (workspaces apps/*+packages/*, no turbo dep); src-cli/{apps/cli,packages/utils,tooling/typescript} present; no turbo.json in src-cli |
-| R2 | MET | scripts/divergence/setup.ts:217 single setupWorkspace promoter called unconditionally at :316,389; cli-only step is resolveToolingSymlinks (:224-225), a degit symlink fixup, not a promotion branch |
-| R3 | MET | Commander CLI (apps/cli), shared packages/utils, build, tests unchanged; bun run test:setup cli exit 0 with [cli] OK |
-| R4 | MET | AGENTS-cli.md:7,22,77-91,105 (Turborepo removed, --filter surface); docs/00_ADR-cli.md:13,30,64-77 (ADR-001 superseded + Historical stub + ADR-005 added) |
-| R5 | MET | scripts/tests/divergence/setup.test.ts:639 describe('runSetupDirect (cli mode)'); scripts/divergence/test-setup.ts:176 mode === 'cli' \|\| 'app' verify branch — both at HEAD |
+| R1 | MET | `src-cli/package.json:6-22` declares `apps/*` + `packages/*` workspaces and Bun `--filter` scripts; `src-cli/apps/cli`, `src-cli/packages/utils`, and `src-cli/tooling/typescript` exist; `bun run test:setup cli` exited 0. |
+| R2 | MET | `scripts/divergence/setup.ts:217-238` defines the shared `setupWorkspace`; both setup entrypoints call it at `scripts/divergence/setup.ts:316,389`; CLI has only a tooling-symlink fixup inside that promoter. |
+| R3 | MET | `src-cli/apps/cli/src/cli.ts:2` uses Commander; `src-cli/packages/utils` remains the shared package; fresh promoted-project install/lint/typecheck/test/build passed through `bun run test:setup cli`. |
+| R4 | MET | `AGENTS-cli.md:7-22,74-91,102-109` documents Bun workspace filtering; `docs/00_ADR-cli.md:13-30,64-77` supersedes Turborepo ADR-001 with ADR-005. |
+| R5 | MET | `scripts/tests/divergence/setup.test.ts:639-720` covers CLI promotion and fixups; `scripts/divergence/test-setup.ts:154-190` runs the real promoted-project verification matrix. |
 
-| Acceptance Criteria | Status | Evidence Type | Evidence |
-|---------------------|--------|---------------|----------|
-| R1: promoted cli produced by the same workspace promotion function as app/lib/mono | MET | command | bun run test:setup cli exit 0 ([cli] OK); unified setupWorkspace at scripts/divergence/setup.ts:217,316,389; cli-mode promotion test scripts/tests/divergence/setup.test.ts:639 |
-| R2: promoted cli bun install, lint, typecheck, test, build all exit 0 | MET | command | bun run test:setup cli exit 0; real runner scripts/divergence/test-setup.ts:154-190 runs install/lint/typecheck/test/build in a promoted tmpdir and asserts a clean git status |
-- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
+**Acceptance Criteria Verification**
+
+| AC | Status | Evidence Type | Evidence |
+|----|--------|---------------|----------|
+| Scenario: R1 Unified promotion | MET | command | `bun run test:setup cli` exited 0 with `[cli] OK`; static path: shared `setupWorkspace` at `scripts/divergence/setup.ts:217`, called for CLI at `:316,389`. |
+| Scenario: R2 Build and test | MET | command | `bun run test:setup cli` exited 0; `scripts/divergence/test-setup.ts:154-190` shows the command performs frozen install, lint, typecheck, test, build, and clean-tree verification in the promoted temporary project. |
+
+**Design Conformance**
+
+| Check | Status | Evidence |
+|-------|--------|----------|
+| design-conformance | pass | 4/4 design claims DONE: existing workspace layout retained; shared promoter used; CLI tooling symlink resolution retained; mode-specific package sets accepted. |
+| scope-creep | pass | Task implementation commit changes only the two required CLI documentation surfaces plus the task record. |
+| evidence-rule-pass | pass | Both core Gherkin scenarios have fresh executable command evidence. |
+| cli-golden-path-present | pass | `bun run test:setup cli` is the end-to-end generated CLI golden path and exited 0. |
+
+**Fresh Gate Evidence**
+
+| Gate | Status | Evidence |
+|------|--------|----------|
+| promoted-cli-smoke | pass | `bun run test:setup cli` exit 0; `[cli] OK`; `All 1 mode(s) passed.` |
+| lint | pass | `bun run lint` exit 0; Biome checked 144 files; root and scaffold TypeScript checks passed. |
+| tests | pass | `bun run test` exit 0; 225 pass, 0 fail, 429 assertions across 62 files. |
+| coverage | pass | Aggregate 98.37% lines and 99.85% functions. |
+| spur-check | pass | `bun run spur-check` exit 0; 15 pre-check rules and 2 post-check rules passed, including skipped-test and coverage gates. |
+| template-root-build-contract | warn | Root `bun run build` exits 1 because the generator source package has no `build` script. This does not invalidate AC R2: the generated CLI project build ran and passed inside `bun run test:setup cli`; root `AGENTS.md:105` should be reconciled separately with the generator-root command surface. |
+
+**SECUA Review**
+
+- Blocker/major findings: none.
+- Minor correctness/documentation finding: `docs/00_ADR-cli.md:68,74` says all workspace scripts use `--if-present`, while `src-cli/package.json:12-22` applies it only to `dev` and `build`. Per `--fix all`, minor findings are advisory and were not mutated.
+- Security, efficiency, usability, and architecture: no task-scoped findings.
 ### Review
 **Verdict: PASS (1 open LOW finding).** Doc-only change closing R4 Turborepo drift. R1/R2/R3/R5 "pre-satisfied by committed code" claims independently verified against the working tree and HEAD; AC certified by a fresh real-promotion smoke. Dimensions: functional + SECUA + architecture.
 

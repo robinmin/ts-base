@@ -12,12 +12,13 @@ priority: P2
 tags: ["bug"]
 dependencies: []
 created_at: "2026-07-17T16:24:55.864Z"
-updated_at: "2026-07-17T17:56:38.170Z"
+updated_at: "2026-07-17T18:13:43.942Z"
 ---
 
 ## 0130. Fix release-please publish pipeline for generated projects
 
 ### Background
+
 The workspace conversion (0030 lib mode) moved the publishable unit from the repo root to `packages/lib/`. The generated `.github/workflows-lib/release-please.yml` still publishes from the root:
 
 - npm: `npm publish` at root — but root is now `private: true` with no `version` field
@@ -36,6 +37,7 @@ R3. Verify the fix by promoting a fresh lib-mode project and running the publish
 1. [ ] Edit `src-lib/.github/workflows-lib/release-please.yml`: fix npm publish cwd, add jsr extra-files.
 2. [ ] Test: promote lib-mode project, run release-please dry-run, verify versions align.
 3. [ ] Run `bun run autofix && bun run spur-check`.
+
 ### Requirements
 
 <!-- R-numbered expectations for the fix. Include repro/expected behavior if it helps traceability. -->
@@ -77,7 +79,11 @@ R3. Verify the fix by promoting a fresh lib-mode project and running the publish
 <!-- Links to failing logs, related issues, tasks, docs, or external references. -->
 
 ### History
+
 - 2026-07-17T17:56:33.018Z backlog → todo (system)
 - 2026-07-17T17:56:35.200Z todo → wip (system)
 - 2026-07-17T17:56:36.621Z wip → testing (system)
 - 2026-07-17T17:56:38.170Z testing → done (system)
+- 2026-07-17T18:13:41.288Z todo → wip (system)
+- 2026-07-17T18:13:42.681Z wip → testing (system)
+- 2026-07-17T18:13:43.942Z testing → done (system)
