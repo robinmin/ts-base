@@ -27,7 +27,7 @@ impl_progress:
 **Current script inventory (to be consolidated):**
 
 | Script | Lines | Role | Called by |
-|--------|-------|------|-----------|
+| -------- | ------- | ------ | ----------- |
 | `scripts/setup.ts` | ~410 | One-shot template initializer: promote chosen scaffold, wire mode-specific scripts, write configs, prune other modes | `package.json` → `bun run setup` |
 | `scripts/clean.ts` | ~41 | Wipe scratch state (node_modules, .turbo, bun.lock, dist, .coverage) from scaffolds and repo root | `package.json` → `bun run clean` |
 | `scripts/ensure-scaffold-installs.ts` | ~38 | Install deps and create @SCOPE/* symlinks in src-cli/ and src-monorepo/ so template tests can resolve workspace aliases | `package.json` → `bun run pretest` |
@@ -36,7 +36,7 @@ impl_progress:
 **Scripts NOT in scope (remain standalone):**
 
 | Script | Reason to keep standalone |
-|--------|--------------------------|
+| -------- | -------------------------- |
 | `scripts/fix-dist-esm-extensions.ts` | Mode-specific lib build tool; called by `LIB_SCRIPTS.build` in promoted projects, not a ts-base workflow command |
 | `scripts/smoke-dist-imports.ts` | Mode-specific lib dist smoke test; called by `LIB_SCRIPTS.smoke:dist` |
 | `scripts/lib/logger.ts` | Shared utility, not a command |
@@ -47,6 +47,7 @@ impl_progress:
 #### 1. `scripts/setup.ts` — 410 lines, monolithic
 
 **Structure:**
+
 - Top-level `type Mode`, `ROOT`, helper functions (`fail`, `resolveMode`, `parseCleanupFlags`, `deriveScope`, `readPackageJson`, `writePackageJson`)
 - Mode-specific patchers: `patchApp`, `patchLib`, `writeLibExtras`
 - Promotion functions: `moveWorkflows`, `promoteTsconfig`, `applyScope`, `normalizePromotedScopeImports`
@@ -54,6 +55,7 @@ impl_progress:
 - Entry: `async function main()` at line ~332, called by `await main()` at EOF
 
 **Issues:**
+
 - `main()` calls `resolveMode()` which reads from stdin — not directly callable with CLI args. The `test-setup.ts` wrapper works around this by invoking `bun run setup --mode=${mode}` as a subprocess.
 - `Mode` type is duplicated: defined locally here and in `agent-convergence/types.ts`. Should reuse the shared type.
 - `ROOT` uses `new URL('..', import.meta.url).pathname` — same pattern as other scripts, fine.
@@ -73,6 +75,7 @@ impl_progress:
 **Structure:** Iterates `SCAFFOLDS` array, runs `bun install --silent` in each, creates `@SCOPE/*` symlinks.
 
 **Issues:**
+
 - Uses top-level `await` in a loop — works with Bun but not idiomatic for a function extraction. Needs wrapping in an `async function runEnsureScaffoldInstalls()`.
 - No error handling beyond `nothrow()` — intentionally permissive for pretest hook. Fine to preserve.
 
@@ -81,6 +84,7 @@ impl_progress:
 **Structure:** Sequential mode loop, rsync + setup + install + check for each mode.
 
 **Issues:**
+
 - Invokes `bun run setup --mode=${mode}` as subprocess. After consolidation this should call the setup function directly.
 - Top-level `Mode` type redefined locally — should reuse shared type.
 - `failed` counter and `process.exit(1)` — typical for a CLI entry, needs to become a function that returns an exit code.
@@ -88,6 +92,7 @@ impl_progress:
 #### 5. `scripts/ts-base.ts` — current CLI structure
 
 **Structure:**
+
 - `CliIO` interface with `stdout`/`stderr` — dependency injection for testability
 - `runCli(args, io)` — main router
 - Subcommands: `converge scan`, `converge review`, `converge apply`
@@ -96,6 +101,7 @@ impl_progress:
 - `import.meta.main` guard calls `runCli(process.argv.slice(2))`
 
 **Extension points:**
+
 - The `runCli` function's `switch` on `args[0]` needs new cases for `setup`, `clean`, `test-setup`
 - Each new case delegates to an extracted function from the standalone script
 - `CliIO` already provides the abstraction needed for testability
@@ -106,6 +112,7 @@ impl_progress:
 - `Mode` is defined in three places: `agent-convergence/types.ts`, `setup.ts`, `test-setup.ts`. After consolidation, `agent-convergence/types.ts` becomes the canonical source.
 - `logger` in `scripts/lib/logger.ts` is already shared.
 - `_modes.ts` exports `APP_SCRIPTS` and `LIB_SCRIPTS` — consumed only by `setup.ts`. Fine to keep as-is.
+  - **Drift note (0029, 2026-07-16):** `APP_SCRIPTS` was deleted from `_modes.ts` when app mode was converted to a workspace-based layout (the scripts moved inline into `src-app/package.json`'s workspace filters). Only `SHARED_SCRIPTS` and `LIB_SCRIPTS` remain. R9's "unchanged" claim is historically accurate for 0019's scope but no longer reflects the current state.
 
 ### Requirements
 
@@ -118,6 +125,7 @@ impl_progress:
 - [x] **R7** — Existing tests pass → **MET** | 97 pass, 0 fail; updated test files reference new module paths
 - [x] **R8** — New routing tests → **MET** | Unknown-command test verifies usage output includes all subcommands; clean routing excluded to avoid destructive side effects
 - [x] **R9** — `_modes.ts` unchanged → **MET** | Still exports `APP_SCRIPTS` and `LIB_SCRIPTS`
+  - **Drift note (0029, 2026-07-16):** `APP_SCRIPTS` was deleted in task 0029. `_modes.ts` now exports only `SHARED_SCRIPTS` and `LIB_SCRIPTS`.
 - [x] **R10** — `Mode` type unified → **MET** | `divergence/setup.ts` and `divergence/test-setup.ts` import from `agent-convergence/types.ts`
 
 ### Q&A

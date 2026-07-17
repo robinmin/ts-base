@@ -1,5 +1,8 @@
-// Shared script blocks emitted into the promoted package.json. Defining them
-// here keeps the four modes from drifting out of sync as scripts evolve.
+// Shared script blocks emitted into the promoted package.json. `SHARED_SCRIPTS`
+// is the common base; `LIB_SCRIPTS` layers the lib-mode build + dist-smoke steps
+// on top. App/cli/mono carry their scripts inline in their scaffold package.json
+// since their workspace filters (apps/*, packages/*) drive the script graph
+// directly — defining those here would re-route scripts away from the filter.
 
 const SHARED_SCRIPTS = {
     prepare: 'lefthook install',
@@ -10,13 +13,6 @@ const SHARED_SCRIPTS = {
     format: 'biome check . --write',
     autofix: 'bun run format && bun run typecheck',
     check: 'bun run lint && bun run test',
-};
-
-/** Default package.json scripts block for app-mode projects. */
-export const APP_SCRIPTS = {
-    ...SHARED_SCRIPTS,
-    start: 'bun run src/index.ts',
-    dev: 'bun --watch run src/index.ts',
 };
 
 /** Default package.json scripts block for lib-mode projects. */

@@ -21,7 +21,7 @@ Never introduce a new runtime, package manager, linter, or formatter.
 - `interface` for object shapes, `type` for unions/intersections.
 - Imports/exports are auto-sorted by Biome — don't hand-order them.
 - `any` is an **error** (`noExplicitAny`). Narrow the type; if unavoidable, justify with `// biome-ignore`.
-- TS source imports use extensionless relative specifiers (e.g. `import { x } from './foo'`). Library builds patch emitted `dist/*.js` after `tsc`.
+- TS source imports use extensionless relative specifiers (e.g. `import { x } from './foo'`). App-mode builds use `bun build` to `dist/` (no `tsc` build step); the `dist/*.js` ESM-extension patcher is lib-mode only.
 
 ## Documentation map
 
@@ -84,13 +84,13 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 
 ## Testing
 
-- Tests live in `tests/` next to the code (`src/tests/*.test.ts`), using `bun:test`.
+- Tests live per-package (e.g. `apps/app/tests/*.test.ts`, `packages/config/tests/*.test.ts`, `packages/utils/tests/*.test.ts`), using `bun:test`.
 - Coverage target is **line >= 90% and function >= 90% in aggregate** (`coverageThreshold` in `bunfig.toml`). Per-file thresholds are not enforced by Bun yet — review per-file coverage at PR time.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies to keep tests deterministic.
 
 ## Architecture decision record (binding)
 
-`docs/00_ADR.md` is the **authoritative architecture decision record** for this project. It captures the decisions that define the application's shape — the flat single-package layout, `Bun.serve` as the HTTP runtime, the zod-validated config boundary, the zero-dependency Bun SQL data pattern. Treat it as a constraint, not a suggestion:
+`docs/00_ADR-app.md` is the **authoritative architecture decision record** for this project. It captures the decisions that define the application's shape — the workspace-based app layout (ADR-005, supersedes ADR-001), `Bun.serve` as the HTTP runtime, the zod-validated config boundary, the zero-dependency Bun SQL data pattern. Treat it as a constraint, not a suggestion:
 
 - Read it before any non-trivial change to the server entry, config loading, or data access.
 - Changes that contradict a recorded decision require updating the ADR first (add a new dated entry that supersedes the old one) — never silently diverge.

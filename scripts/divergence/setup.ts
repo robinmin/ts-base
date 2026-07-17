@@ -82,26 +82,14 @@ export async function writePackageJson(root: string, pkg: PackageJson): Promise<
 }
 
 // Drop-in replacement for src/index.ts when --no-config strips src/config.ts.
-const MINIMAL_APP_ENTRY = `const server = Bun.serve({
+// Imports `handleRequest` from `./handler` (same as the full entry) so /health
+// stays a single source of truth — inlining the route here would let the two
+// entries silently diverge on the response body.
+const MINIMAL_APP_ENTRY = `import { handleRequest } from './handler';
+
+const server = Bun.serve({
     port: Number(process.env.PORT ?? 3000),
-    fetch(request) {
-        const url = new URL(request.url);
-
-        if (url.pathname === '/health') {
-            return new Response(
-                JSON.stringify({
-                    status: 'ok',
-                    timestamp: new Date().toISOString(),
-                    uptime: process.uptime(),
-                }),
-                {
-                    headers: { 'Content-Type': 'application/json' },
-                },
-            );
-        }
-
-        return new Response(null, { status: 404 });
-    },
+    fetch: handleRequest,
 });
 
 con${''}sole.info(\`Server running at http://localhost:\${server.port}\`);
@@ -348,10 +336,28 @@ async function repairAgentSymlinks(root: string): Promise<void> {
     }
 }
 
+/** Detect an existing template layout so `runSetup` / `runSetupDirect` can refuse
+ * to clobber an already-initialized project. Checks both the flat layout (`src/`)
+ * and the workspace layout (`apps/` or `packages/`). */
+async function hasInitializationFootprint(projectRoot: string): Promise<boolean> {
+    if (await Bun.file(`${projectRoot}/src/index.ts`).exists()) {
+        return true;
+    }
+    if (await Bun.file(`${projectRoot}/apps`).exists()) {
+        return true;
+    }
+    if (await Bun.file(`${projectRoot}/packages`).exists()) {
+        return true;
+    }
+    return false;
+}
+
 /** Run the one-shot template initializer. */
 export async function runSetup(args: string[], projectRoot: string): Promise<number> {
-    if (await Bun.file(`${projectRoot}/src/index.ts`).exists()) {
-        fail('src/ already exists — setup has already run. Aborting to avoid clobbering work.');
+    if (await hasInitializationFootprint(projectRoot)) {
+        fail(
+            'Project already initialized (flat src/ or workspace apps/ or packages/ exists). Aborting to avoid clobbering work.',
+        );
     }
 
     const mode = parseModeArg(args) ?? (await promptMode());
@@ -437,8 +443,8 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
  * All flags are explicit — no stdin prompt, no process.argv.
  */
 export async function runSetupDirect(mode: Mode, flags: CleanupFlags, projectRoot: string): Promise<number> {
-    if (await Bun.file(`${projectRoot}/src/index.ts`).exists()) {
-        fail('src/ already exists — setup has already run.');
+    if (await hasInitializationFootprint(projectRoot)) {
+        fail('Project already initialized (flat src/ or workspace apps/ or packages/ exists).');
     }
 
     logger.info(`Setting up in ${mode} mode...`);

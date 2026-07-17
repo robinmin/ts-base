@@ -9,8 +9,8 @@
     ],
     "scripts": {
         "prepare": "lefthook install",
-        "dev": "bun run --filter './apps/*' --filter './packages/*' dev",
-        "build": "bun run --filter './apps/*' --filter './packages/*' build",
+        "dev": "bun run --if-present --filter './apps/*' --filter './packages/*' dev",
+        "build": "bun run --if-present --filter './apps/*' --filter './packages/*' build",
         "test": "bun run --filter './apps/*' --filter './packages/*' test",
         "test:full": "bun run --filter './apps/*' --filter './packages/*' test:full",
         "test-pre-check": "spur rule run --preset recommended-pre-check --fail-on warning --verbose",

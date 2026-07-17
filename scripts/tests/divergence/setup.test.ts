@@ -10,6 +10,18 @@ afterAll(() => {
 });
 
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+
+/** Read + JSON.parse a file with the file path attached to any parse error,
+ * so a fixture regression points at the file rather than at a bare SyntaxError. */
+async function parseJsonFile(path: string): Promise<unknown> {
+    const raw = await readFile(path, 'utf-8');
+    try {
+        return JSON.parse(raw);
+    } catch (err) {
+        throw new Error(`Failed to parse JSON at ${path}: ${(err as Error).message}`);
+    }
+}
+
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -338,7 +350,7 @@ describe('promoteTsconfig', () => {
 
         await promoteTsconfig(root, 'app');
 
-        const result = JSON.parse(await readFile(join(root, 'tsconfig.json'), 'utf-8'));
+        const result = await parseJsonFile(join(root, 'tsconfig.json'));
         expect(result).toEqual({ extends: './tsconfig.base' });
 
         expect(await Bun.file(join(root, 'tsconfig.app.json')).exists()).toBe(false);
@@ -354,7 +366,7 @@ describe('promoteTsconfig', () => {
 
         await promoteTsconfig(root, 'lib');
 
-        const result = JSON.parse(await readFile(join(root, 'tsconfig.json'), 'utf-8'));
+        const result = await parseJsonFile(join(root, 'tsconfig.json'));
         expect(result).toEqual({ compilerOptions: { outDir: 'dist' } });
     });
 });
@@ -389,15 +401,14 @@ describe('writeLibExtras', () => {
         await writeLibExtras(root);
 
         // release-please-config.json promoted unchanged
-        const rpConfig = JSON.parse(await readFile(join(root, 'release-please-config.json'), 'utf-8'));
+        const rpConfig = await parseJsonFile(join(root, 'release-please-config.json'));
         expect(rpConfig).toEqual({ packages: { '.': {} } });
 
         // .release-please-manifest.json gets version substitution
-        const manifest = await readFile(join(root, '.release-please-manifest.json'), 'utf-8');
-        expect(JSON.parse(manifest)).toEqual({ '.': '2.5.1' });
+        expect(await parseJsonFile(join(root, '.release-please-manifest.json'))).toEqual({ '.': '2.5.1' });
 
         // jsr.json gets scope + version substitution
-        const jsr = JSON.parse(await readFile(join(root, 'jsr.json'), 'utf-8'));
+        const jsr = await parseJsonFile(join(root, 'jsr.json'));
         expect(jsr).toEqual({ name: '@myorg/mylib', version: '2.5.1' });
 
         // Source files removed
@@ -417,7 +428,7 @@ describe('writeLibExtras', () => {
 
         await writeLibExtras(root);
 
-        const manifest = JSON.parse(await readFile(join(root, '.release-please-manifest.json'), 'utf-8'));
+        const manifest = await parseJsonFile(join(root, '.release-please-manifest.json'));
         expect(manifest).toEqual({ '.': '0.0.0' });
     });
 });
@@ -517,6 +528,15 @@ describe('runSetupDirect (app mode)', () => {
     it('runs app-mode with --no-db and --no-config flags (workspace)', async () => {
         const root = await tempDir();
         await scaffoldApp(root);
+        // Mirror the real scaffold: apps/app depends on both @SCOPE/config and @SCOPE/utils,
+        // so --no-config must strip only the config dep and keep the rest.
+        await writeFile(
+            join(root, 'src-app', 'apps', 'app', 'package.json'),
+            JSON.stringify({
+                name: '@SCOPE/app',
+                dependencies: { '@SCOPE/config': 'workspace:*', '@SCOPE/utils': 'workspace:*' },
+            }),
+        );
         // Add db.example.ts so we can verify --no-db stripping
         await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'db.example.ts'), '// db example\n');
         // Add config package content
@@ -532,9 +552,42 @@ describe('runSetupDirect (app mode)', () => {
         expect(await Bun.file(join(root, 'apps', 'app', 'src', 'db.example.ts')).exists()).toBe(false);
         // config package removed
         expect(await Bun.file(join(root, 'packages', 'config')).exists()).toBe(false);
+        // config dependency stripped from apps/app, other workspace deps retained
+        // (keys are scope-rewritten by applyScope, so match by suffix rather than literal @SCOPE/*)
+        const appPkg = (await Bun.file(join(root, 'apps', 'app', 'package.json')).json()) as {
+            dependencies?: Record<string, string>;
+        };
+        const appDeps = appPkg.dependencies ?? {};
+        expect(Object.keys(appDeps).some((k) => k.endsWith('/config'))).toBe(false);
+        const utilsKey = Object.keys(appDeps).find((k) => k.endsWith('/utils'));
+        expect(utilsKey).toBeDefined();
+        expect(appDeps[utilsKey as string]).toBe('workspace:*');
         // app entry rewritten to minimal (no config import)
         const appIndex = await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).text();
         expect(appIndex).not.toContain('config');
+        // F2 invariant: minimal entry still imports handleRequest from handler.ts
+        // instead of inlining a duplicate /health route.
+        expect(appIndex).toContain("import { handleRequest } from './handler'");
+        expect(appIndex).toContain('fetch: handleRequest');
+    });
+
+    it('--no-config removes the dependencies object when config was the only app dependency', async () => {
+        const root = await tempDir();
+        await scaffoldApp(root);
+        // apps/app depends on nothing but @SCOPE/config — stripping it must leave no empty
+        // `dependencies: {}` object behind in the promoted package.json.
+        await writeFile(
+            join(root, 'src-app', 'apps', 'app', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/app', dependencies: { '@SCOPE/config': 'workspace:*' } }),
+        );
+
+        const code = await runSetupDirect('app', { noDb: false, noConfig: true }, root);
+        expect(code).toBe(0);
+
+        const appPkg = (await Bun.file(join(root, 'apps', 'app', 'package.json')).json()) as {
+            dependencies?: Record<string, string>;
+        };
+        expect(appPkg.dependencies).toBeUndefined();
     });
 });
 

@@ -10,13 +10,15 @@ A Bun + TypeScript + Biome **application** — a single deployable HTTP service.
 
 ---
 
-## ADR-001 — Flat single-package layout
+## ADR-001 — Flat single-package layout *(superseded by ADR-005)*
 
-**Decision.** Source lives in `apps/app/src/`, shared packages in `packages/`, and shared tooling in `tooling/`. Bun workspaces (`apps/*`, `packages/*`) with dependency-aware scripts (`bun run --filter`).
+**Decision.** Source lives directly under `src/`, with tests alongside in `src/tests/*.test.ts`. No workspaces, no monorepo tooling.
 
-**Rationale.** The workspace layout keeps the app deployable's boundary clear (`apps/app`) while allowing shared config and utility packages to evolve alongside it. The monorepo fallback means no Turbo build orchestrator — Bun workspace filters are sufficient.
+**Rationale.** A single deployable has no second package to share with. Workspaces and a build orchestrator (Turbo) would be pure overhead. Flat layout keeps `tsconfig`, lint, and test config singular and obvious.
 
-**Consequences.** If the project later adds a second deployable or grows significantly, the full monorepo mode switch-over is a single-file change (adding a second `apps/*` workspace and updating `package.json` workspaces).
+**Consequences.** If the project later grows a second deployable or a shared library, this decision must be revisited — promotion to a workspace layout is a structural change, not an incremental one.
+
+> **Historical.** Superseded by ADR-005 (2026-07-16) when app mode was converted to a workspace-based monorepo fallback to share the divergence path with cli/mono. The original decision stood from 2026-05-28; preserving it here as a stub so the supersede is dated and traceable per the project constitution.
 
 ---
 
@@ -47,6 +49,23 @@ A Bun + TypeScript + Biome **application** — a single deployable HTTP service.
 **Rationale.** Most starters either bundle a heavy ORM or leave data access undocumented. Bun's native driver is zero-dependency and injection-safe by default (template values are bound, not interpolated). Lazy connection (no client until first query) lets `DATABASE_URL` be set after import. Shipping it as an example keeps the default app dependency-free while still showing the sanctioned pattern.
 
 **Consequences.** No ORM, no migration tooling is prescribed. If a project needs one, that is a new architectural decision. The example is removable at setup time (`--no-db`).
+
+---
+
+## ADR-005 — Workspace-based app layout (supersedes ADR-001)
+
+**Date:** 2026-07-16 · **Supersedes:** ADR-001 (flat single-package layout).
+
+**Decision.** App mode promotes a workspace-based layout: source under `apps/app/src/`, shared packages in `packages/{config,utils}`, shared tooling in `tooling/typescript`. Bun workspaces (`apps/*`, `packages/*`) with dependency-aware scripts (`bun run --filter`). `scripts/divergence/setup.ts` routes app through the same `setupWorkspace` function as cli/mono; `setupFlat` is lib-only.
+
+**Rationale.** The flat layout optimized for "one deployable, no shared library" — but app mode was the odd one out in `setup.ts` (a parallel `setupFlat` branch alongside `setupWorkspace` for cli/mono). Promoting app to a workspace collapses three divergence paths into one, sharing the cli/mono conventions (`packages/config`, `packages/utils`, `tooling/typescript`) and removing a class of "why does app behave differently" drift. The deployable boundary stays clear (`apps/app`); the workspace overhead is justified because the divergence path is now shared, not duplicated.
+
+**Consequences.**
+
+- App-mode `package.json` scripts move to dependency-aware `bun run --filter` invocations — the root no longer carries a flat `dev`/`build`/`test` script.
+- `--no-db` removes `apps/app/src/db.example.ts`; `--no-config` strips the `packages/config` dependency and rewrites `apps/app/src/index.ts` to a minimal entry (`MINIMAL_APP_ENTRY`).
+- The flat `setupFlat` path remains only for lib mode (which still ships a single package by design — see ADR-001's original rationale).
+- AGENTS-app.md describes the workspace layout; tests live per-package under `apps/app/tests/`.
 
 ---
 
