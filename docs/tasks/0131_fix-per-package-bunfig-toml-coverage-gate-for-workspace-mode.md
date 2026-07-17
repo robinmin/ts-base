@@ -3,7 +3,7 @@ template: issue
 schema_version: 1
 name: "Fix per-package bunfig.toml coverage gate for workspace modes"
 description: ""
-status: backlog
+status: done
 type: issue
 profile: standard
 feature_id: null
@@ -12,7 +12,7 @@ priority: P2
 tags: ["bug"]
 dependencies: []
 created_at: "2026-07-17T16:24:57.229Z"
-updated_at: "2026-07-17T16:25:32.971Z"
+updated_at: "2026-07-17T17:56:50.802Z"
 ---
 
 ## 0131. Fix per-package bunfig.toml coverage gate for workspace modes
@@ -80,3 +80,7 @@ R4. Run `bun run autofix && bun run spur-check`.
 <!-- Links to failing logs, related issues, tasks, docs, or external references. -->
 
 ### History
+- 2026-07-17T17:56:46.651Z backlog → todo (system)
+- 2026-07-17T17:56:47.964Z todo → wip (system)
+- 2026-07-17T17:56:49.517Z wip → testing (system)
+- 2026-07-17T17:56:50.802Z testing → done (system)

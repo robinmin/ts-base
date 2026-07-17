@@ -3,7 +3,7 @@ template: issue
 schema_version: 1
 name: "Fix release-please publish pipeline for generated projects"
 description: ""
-status: backlog
+status: done
 type: issue
 profile: standard
 feature_id: null
@@ -12,7 +12,7 @@ priority: P2
 tags: ["bug"]
 dependencies: []
 created_at: "2026-07-17T16:24:55.864Z"
-updated_at: "2026-07-17T16:25:31.684Z"
+updated_at: "2026-07-17T17:56:38.170Z"
 ---
 
 ## 0130. Fix release-please publish pipeline for generated projects
@@ -77,3 +77,7 @@ R3. Verify the fix by promoting a fresh lib-mode project and running the publish
 <!-- Links to failing logs, related issues, tasks, docs, or external references. -->
 
 ### History
+- 2026-07-17T17:56:33.018Z backlog → todo (system)
+- 2026-07-17T17:56:35.200Z todo → wip (system)
+- 2026-07-17T17:56:36.621Z wip → testing (system)
+- 2026-07-17T17:56:38.170Z testing → done (system)
