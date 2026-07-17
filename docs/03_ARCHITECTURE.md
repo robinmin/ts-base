@@ -13,7 +13,7 @@
 ```text
 package.json
 scripts/setup.ts
-src-app | src-lib | src-cli | src-monorepo
+src-app (workspace) | src-lib (flat) | src-cli (workspace) | src-monorepo (workspace)
 AGENTS-<mode>.md
 docs/00_ADR-<mode>.md
         |
@@ -21,7 +21,7 @@ docs/00_ADR-<mode>.md
 generated single-mode project
 ```
 
-`scripts/setup.ts` selects a mode, promotes the matching scaffold, swaps the mode-specific agent contract and ADR into place, moves workflows, removes unused scaffolds, and deletes template-only setup scripts.
+`scripts/setup.ts` selects a mode, swaps the mode-specific agent contract and ADR into place, moves workflows, removes unused scaffolds, and deletes template-only setup scripts. App, CLI, and monorepo modes share `setupWorkspace`, which promotes `apps/`, `packages/`, and `tooling/` and rewrites the workspace scope. Library mode alone uses the flat promotion path. See ADR-006.
 
 ## Convergence Flow
 

@@ -110,3 +110,13 @@ Convergence can discover reusable code inside source projects. Some code belongs
 - Reusable implementation code discovered during convergence is classified as `ts-libs-candidate`.
 - `ts-base` does not write into `ts-libs` from convergence.
 - Extraction into `ts-libs` requires a separate confirmed task.
+
+## ADR-006: App Divergence Uses the Shared Workspace Promotion Path
+
+**Status:** Accepted · **Date:** 2026-07-16
+
+**Decision.** App mode uses the same workspace promotion path as CLI and monorepo modes; library mode remains the only flat scaffold.
+
+**Why.** One workspace-aware promotion mechanism removes app-specific setup drift while preserving the library's single-package boundary.
+
+**Detail:** `docs/03_ARCHITECTURE.md` (Divergence Flow); `docs/00_ADR-app.md` (generated app architecture).

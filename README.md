@@ -25,7 +25,7 @@ PROJECT_NAME=my-project
 bunx degit robinmin/ts-base $PROJECT_NAME
 cd $PROJECT_NAME
 
-# Optional: edit package.json "name" first for cli/mono workspace scope.
+# Optional: edit package.json "name" first for app/cli/mono workspace scope.
 bun run setup
 # bun run setup --mode=app
 # bun run setup --mode=lib
@@ -45,7 +45,7 @@ Before setup the template ships four modes side by side:
 
 | Mode   | Source             | Result                                                              |
 | ------ | ------------------ | ------------------------------------------------------------------- |
-| `app`  | `src-app/`         | Flat Bun HTTP server in `src/`                                      |
+| `app`  | `src-app/`         | Bun workspace with `apps/app` and shared `packages/{config,utils}`  |
 | `lib`  | `src-lib/`         | Publishable TypeScript library in `src/`                            |
 | `cli`  | `src-cli/`         | Bun workspace with `apps/cli` and shared `packages/{config,utils}`  |
 | `mono` | `src-monorepo/`    | Bun workspaces with `apps/{server,web,cli}` and shared `packages/{api,config,db,utils}` |
@@ -87,7 +87,7 @@ The `package.json` scripts are shortcuts to these subcommands:
 
 **`test-setup`** — End-to-end smoke test: copies the repo to a temp directory, runs setup + install + check for each specified mode. Defaults to all modes.
 
-**`ensure-scaffold-installs`** — Run by `pretest` before the test suite. Installs workspace deps in `src-cli/` and `src-monorepo/` and creates `@SCOPE/*` → `../../packages/*` symlinks in `node_modules/`.
+**`ensure-scaffold-installs`** — Run by `pretest` before the test suite. Installs workspace deps in `src-app/`, `src-cli/`, and `src-monorepo/` and creates `@SCOPE/*` → `../../packages/*` symlinks in `node_modules/`.
 
 ### Convergence workflow
 
@@ -179,7 +179,7 @@ scripts/
   smoke-dist-imports.ts       Verify built library imports resolve (lib mode)
 tests/
   scripts/ -> ../scripts/tests   Symlink to satisfy Spur's require-corresponding-test convention
-src-app/                      Application scaffold
+src-app/                      Application workspace scaffold
 src-lib/                      Library scaffold
 src-cli/                      CLI workspace scaffold
 src-monorepo/                 Monorepo scaffold
