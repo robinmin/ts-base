@@ -12,7 +12,7 @@ priority: P1
 tags: []
 dependencies: []
 created_at: "2026-07-16T12:55:00.000Z"
-updated_at: "2026-07-17T04:59:27.724Z"
+updated_at: "2026-07-17T05:16:08.965Z"
 ---
 
 ## 0029. Convert app mode to a workspace-based monorepo fallback
@@ -97,24 +97,43 @@ Verification (this working tree):
 - AC R3 covered by `scripts/tests/divergence/setup.test.ts` app-mode `--no-db`/`--no-config` cases (green in the 222-test run)
 
 ### Testing
-**Pipeline verify results**
+**Verification summary**
 
-- Verdict: PASS (from verdict artifact)
+- Verdict: PASS
+- `bun run spur-check` — exit 0; Biome + root/scaffold typechecks clean, 15 pre-check rules and 2 post-check rules passed, 223 tests passed / 0 failed.
+- Coverage: 99.87% functions, 98.27% lines (aggregate root suite).
+- `bun run test:setup app` — exit 0; isolated app promotion completed install, format, lint, typecheck, test, build, and clean-tree checks.
+- Exact `--no-db` scenario command — exit 0; `workspace-shape: PASS`, `--no-db removal: PASS`, `install/lint/typecheck/test/build: PASS`.
+- `git diff --check` — exit 0.
 
-| Requirement | Status | Evidence |
-|-------------|--------|----------|
-| R1 | MET | src-app workspace layout confirmed on disk: apps/app/{package.json,src/{index,handler,db.example}.ts,tests/}, packages/{config,utils}/ each with src/ and tests/, tooling/typescript/base.json. No flat src/ remains. scripts/divergence/setup.ts:251-303 setupWorkspace moves src-app apps/packages/tooling to project root. |
-| R2 | MET | scripts/divergence/setup.ts:306 setupFlat narrowed to mode: 'lib' (the flat app path is deleted). setup.ts:361,446 runSetup/runSetupDirect route app through setupWorkspace with derived scope. Old patchApp export removed. |
-| R3 | MET | Bun server preserved at apps/app/src/index.ts with handleRequest extracted to apps/app/src/handler.ts (unit-testable without binding a port). --no-db flag removes apps/app/src/db.example.ts (setup.test.ts:514-535); --no-config flag removes packages/config dependency and rewrites apps/app/src/index.ts to MINIMAL_APP_ENTRY (setup.test.ts lines cover both cases). |
-| R4 | MET | AGENTS-app.md updated: 3 stale lines corrected (library build sentence notes bun build for app mode; testing path updated to per-package apps/app/tests/*.test.ts; ADR paragraph references workspace arrangement via ADR-005 supersedes ADR-001). docs/00_ADR-app.md: ADR-001 preserved as dated *(superseded by ADR-005)* historical stub; ADR-005 added (dated 2026-07-16) documenting the workspace replacement. |
-| R5 | MET | scripts/divergence/test-setup.ts:128 adds app to the bun run build gate. scripts/tests/divergence/setup.test.ts rewritten for workspace shape with --no-db/--no-config coverage. scripts/tests/divergence/test-setup.test.ts and scaffold-install.test.ts updated. scripts/divergence/scaffold-install.ts:7 adds src-app to SCAFFOLDS array. |
+**Per-requirement traceability**
 
-| Acceptance Criteria | Status | Evidence Type | Evidence |
-|---------------------|--------|---------------|----------|
-| R1 Workspace scaffold | MET | static-ref | scripts/tests/divergence/setup.test.ts:441-498 runSetupDirect (app mode) test asserts apps/app/src/index.ts and packages/config/package.json exist after promotion. bun run test:setup app ran live (exit 0). |
-| R2 Build and test | MET | static-ref | bun run test:setup app end-to-end gate passes install + lint + typecheck + test + build in isolation; apps/app bun run build exits 0 (Bundled 15 modules in 8ms). |
-| R3 Cleanup flags | MET | static-ref | scripts/tests/divergence/setup.test.ts lines 514-535 cover --no-db and --no-config workspace behavior; both cases green in the 223-test run. |
-- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
+| Req | Status | Evidence |
+|-----|--------|----------|
+| R1 | MET | `src-app/package.json` defines `apps/*` + `packages/*`; `src-app/apps/app/src/index.ts`, `src-app/packages/{config,utils}/src/index.ts`, and `src-app/tooling/typescript/base.json` exist. The exact generated-project command confirmed all promoted paths and no flat `src/`. |
+| R2 | MET | `scripts/divergence/setup.ts:239-292` promotes app/cli/mono through `setupWorkspace`; `setupFlat` is lib-only at `:294-323`; routing is at `:367-372` and `:452-457`. |
+| R3 | MET | `/health` is implemented at `src-app/apps/app/src/handler.ts:2-19`; config and DB example flows remain under their workspaces; cleanup logic is at `scripts/divergence/setup.ts:260-277`. The exact `--no-db` generated-project command removed the DB example and passed install/lint/typecheck/test/build. |
+| R4 | MET | `AGENTS-app.md:7,63-87,91-97` and `docs/00_ADR-app.md:55-68` describe the workspace layout. Root drift was repaired in `docs/00_ADR.md` ADR-006, `docs/03_ARCHITECTURE.md`, `AGENTS.md`, and `README.md`. |
+| R5 | MET | `scripts/divergence/test-setup.ts:108-135` gates promoted projects; `scripts/tests/divergence/setup.test.ts:442-591` verifies app promotion and cleanup; `scripts/tests/divergence/test-setup.test.ts` verifies the runner; `scripts/divergence/scaffold-install.ts` includes `src-app`. |
+
+**Acceptance Criteria Verification**
+
+| AC | Status | Evidence Type | Evidence |
+|----|--------|---------------|----------|
+| Scenario: R1 Workspace scaffold | MET | command | Exact generated-project command exited 0 with `workspace-shape: PASS`; it required `apps/app/src/index.ts`, `packages/config/src/index.ts`, `packages/utils/src/index.ts`, and `tooling/typescript/base.json`, and rejected a flat `src/`. |
+| Scenario: R2 Build and test | MET | command | `bun run test:setup app` exited 0 (`[app] OK`, `All 1 mode(s) passed`); exact scenario command also reported `install/lint/typecheck/test/build: PASS`. |
+| Scenario: R3 Cleanup flags still work | MET | command | Exact real promotion with `{ noDb: true, noConfig: false }` exited 0 with `--no-db removal: PASS` and `install/lint/typecheck/test/build: PASS`. |
+
+**Gate checks**
+
+| Check | Status | Evidence |
+|-------|--------|----------|
+| design-conformance | pass | 5/5 task Design claims are DONE against the implementation. |
+| evidence-rule-pass | pass | Every core behavior AC has fresh command evidence. |
+| cli-golden-path-present | pass | `bun run test:setup app` exercised the app setup path in an isolated generated project. |
+| lint-clean | pass | `bun run spur-check`: Biome, root typecheck, and scaffold typecheck exited 0. |
+| tests-pass | pass | `bun run spur-check`: 223 passed, 0 failed; coverage gates passed. |
+| secua-review | pass | No unresolved blocker or major finding after the documentation and TypeScript dependency repairs. |
 ### Review
 **Scope.** Commit `1b9f574 feat(diverge): convert app mode to workspace-based monorepo fallback` (35 files, +899/-167). Working tree clean apart from this task file. Verification runs against the committed tree: `bun run lint` (biome + tsc --noEmit + scaffold typecheck) clean; `bun run test` 222/222 pass with coverage thresholds met; `bun run test:setup app|lib|cli|mono` all green in isolation (build gate now active for app as well, confirms AC R2).
 
