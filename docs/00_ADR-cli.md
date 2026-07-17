@@ -10,7 +10,7 @@ A Bun + TypeScript + Biome **command-line tool** with shared workspace packages.
 
 ---
 
-## ADR-001 — Turborepo + Bun-workspaces layout
+## ADR-001 — Turborepo + Bun-workspaces layout *(superseded by ADR-005)*
 
 **Decision.** The project is a Bun-workspaces monorepo orchestrated by Turborepo:
 
@@ -26,6 +26,8 @@ Workspaces reference each other by the project scope `@<scope>/*`, rewritten in 
 **Rationale.** Even a single-binary CLI benefits from separating reusable logic (`packages/utils`) from the command shell (`apps/cli`): the logic stays unit-testable in isolation and reusable if a second app appears. Turbo caches `build`/`test`/`typecheck` across workspaces and enforces the dependency order via `dependsOn: ["^build"]`.
 
 **Consequences.** The root pins `packageManager: bun@1.3.14` so Turbo can resolve the package manager. New shared code becomes a new `packages/*` workspace, not a folder inside `apps/cli`. Adding a second app is incremental, not structural.
+
+> **Historical.** The orchestration decision is superseded by ADR-005 (2026-07-17), which drops Turborepo for Bun's native `--filter` workspace scripts so cli shares one promotion path with app/lib/mono. The workspace *layout* it records (`apps/cli`, `packages/*`, `tooling/typescript`) carries forward unchanged. The original decision stood from 2026-05-28; preserving it here as a dated stub so the supersede is traceable per the project constitution.
 
 ---
 
@@ -56,6 +58,23 @@ Workspaces reference each other by the project scope `@<scope>/*`, rewritten in 
 **Rationale.** Writing to `stdout` directly keeps output assertions simple: tests spy on `process.stdout.write` and check exact strings, free of log-format coupling. Shipping a `.ts` bin leans on Bun's native TS execution — no build step needed for local use.
 
 **Consequences.** The `.ts` bin cannot be resolved by plain `node`. To ship for Node consumers, run `bun run build` (bundles to `apps/cli/dist/index.js`) and repoint `bin` to the built file before publishing — a deliberate, documented step, not the default.
+
+---
+
+## ADR-005 — Bun-workspace `--filter` orchestration (supersedes ADR-001)
+
+**Date:** 2026-07-17 · **Supersedes:** ADR-001 (Turborepo + Bun-workspaces layout).
+
+**Decision.** The workspace layout is unchanged — `apps/cli` (the binary), `packages/utils` (shared logic), `tooling/typescript` (shared tsconfig presets), workspaces `apps/*` + `packages/*`. What changes is orchestration: **Turborepo is dropped** (no `turbo.json`, no `turbo` dependency); `build`/`test`/`typecheck`/`dev` run through Bun's native, dependency-aware `bun run --if-present --filter './apps/*' --filter './packages/*' <task>` scripts. `scripts/divergence/setup.ts` promotes cli through the same `setupWorkspace` function as app/lib/mono — there is no cli-specific promotion branch.
+
+**Rationale.** cli was already a Bun-workspaces scaffold; Turborepo added a second orchestrator (a task graph, a `^2.9` dependency) for a two-workspace tree whose dependency order Bun's own `--filter` resolves topologically for free. Collapsing to `bun run --filter` aligns cli with the app/lib/mono conversions (tasks 0029/0030) on one promotion path and one command surface, removing "why does cli use turbo" drift and a dependency.
+
+**Consequences.**
+
+- Root `package.json` scripts are `bun run --if-present --filter './apps/*' --filter './packages/*' <task>` — no `turbo.json`, no Turborepo dependency, no `dependsOn: ["^build"]` task graph.
+- Dependency order (`packages/utils` built before `apps/cli`) comes from Bun's workspace topology, not a Turbo task graph.
+- The `apps/cli` ⁄ `packages/*` split, Commander (ADR-002), the `@<scope>/*` alias boundary (ADR-003), and the `.ts` bin under Bun (ADR-004) are unaffected.
+- AGENTS-cli.md describes the Bun `--filter` command surface; tests live per-workspace under `apps/cli/tests/` and `packages/utils/tests/`.
 
 ---
 
