@@ -9,14 +9,38 @@ const SCAFFOLDS = [
     { dir: 'src-monorepo', packages: ['api', 'config', 'db', 'utils'] },
 ];
 
-/** Install deps and create @SCOPE/* workspace symlinks in scaffold dirs. */
-export async function runScaffoldInstall(projectRoot: string): Promise<void> {
-    for (const scaffold of SCAFFOLDS) {
-        logger.info(`installing ${scaffold.dir} workspace deps…`);
-        await $`bun install --silent --frozen-lockfile --offline`.cwd(`${projectRoot}/${scaffold.dir}`).nothrow();
+interface ScaffoldInstallOptions {
+    installDependencies?: boolean;
+    install?: (scaffoldRoot: string) => Promise<void>;
+}
 
-        // Create @SCOPE/* → ../../packages/* symlinks. bun install should do this,
-        // but some Bun versions treat @SCOPE as a literal scope and skip.
+/** Create @SCOPE/* workspace symlinks and optionally install scaffold dependencies. */
+export async function runScaffoldInstall(projectRoot: string, options: ScaffoldInstallOptions = {}): Promise<void> {
+    const lane = process.env.TS_BASE_TEST_INTEGRATION;
+    if (lane !== undefined && lane !== '0' && lane !== '1') {
+        throw new Error(`Invalid TS_BASE_TEST_INTEGRATION=${lane}; expected 0 or 1`);
+    }
+    const shouldInstall = options.installDependencies ?? lane === '1';
+
+    for (const scaffold of SCAFFOLDS) {
+        const scaffoldRoot = `${projectRoot}/${scaffold.dir}`;
+        if (shouldInstall) {
+            logger.info(`installing ${scaffold.dir} workspace deps…`);
+            try {
+                if (options.install) {
+                    await options.install(scaffoldRoot);
+                } else {
+                    await $`bun install --silent --frozen-lockfile`.cwd(scaffoldRoot).quiet();
+                }
+            } catch (error) {
+                throw new Error(
+                    `Failed to install scaffold dependencies in ${scaffoldRoot}; expected bun install --frozen-lockfile to succeed`,
+                    { cause: error },
+                );
+            }
+        }
+
+        // Bun may treat @SCOPE as a literal scope and skip these workspace links.
         const scopeDir = join(projectRoot, scaffold.dir, 'node_modules', '@SCOPE');
         await mkdir(scopeDir, { recursive: true });
         for (const pkg of scaffold.packages) {

@@ -25,7 +25,27 @@ import {
 } from '../../divergence/test-setup';
 
 const tmpRoots: string[] = [];
-const RUN_INTEGRATION_TESTS = process.env.TS_BASE_TEST_INTEGRATION === '1';
+const integrationLane = process.env.TS_BASE_TEST_INTEGRATION;
+if (integrationLane !== undefined && integrationLane !== '0' && integrationLane !== '1') {
+    throw new Error(`Invalid TS_BASE_TEST_INTEGRATION=${integrationLane}; expected 0 or 1`);
+}
+const RUN_INTEGRATION_TESTS = integrationLane === '1';
+const registeredIntegrationCases: string[] = [];
+const EXPECTED_INTEGRATION_CASES = [
+    'propagates a quality-gate failure from a generated minimal scaffold',
+    'passes quality gates for a valid monorepo scaffold',
+    'passes quality gates for a valid lib scaffold',
+    'routes lib mode through the dist-artifact gate, not the plain build branch',
+    'throws when git status is dirty after promotion',
+    'passes when temp dir has no @SCOPE/ placeholder',
+    'fails when a generated-project gate fails',
+];
+
+function integrationTest(name: string, body: () => void | Promise<void>, timeout?: number): void {
+    if (!RUN_INTEGRATION_TESTS) return;
+    registeredIntegrationCases.push(name);
+    it(name, body, timeout);
+}
 
 afterEach(async () => {
     await Promise.all(tmpRoots.splice(0).map((t) => rm(t, { recursive: true, force: true })));
@@ -180,96 +200,163 @@ describe('createRealRunner', () => {
         expect(typeof runner).toBe('function');
     });
 
-    it('propagates a quality-gate failure from a generated minimal scaffold', async () => {
-        // Create a minimal app scaffold that runSetupDirect can process.
-        const scaffoldRoot = await tempDir();
-        await mkdir(join(scaffoldRoot, 'src-app'), { recursive: true });
-        await writeFile(join(scaffoldRoot, 'src-app', 'index.ts'), 'const invalid: string = 1;\n');
-        await mkdir(join(scaffoldRoot, 'src-lib'));
-        await writeFile(join(scaffoldRoot, 'package.json'), JSON.stringify({ name: 'runner-test' }));
-        // bun install's prepare hook needs lefthook. Copy the project's .prototools.
-        const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
-        await writeFile(join(scaffoldRoot, '.prototools'), protoContents);
-        await mkdir(join(scaffoldRoot, 'src-monorepo'));
-        await writeFile(join(scaffoldRoot, 'tsconfig.template.json'), '{}');
-        for (const m of ['app', 'lib', 'cli', 'mono']) {
-            await mkdir(join(scaffoldRoot, '.github', `workflows-${m}`), { recursive: true });
-            await writeFile(join(scaffoldRoot, '.github', `workflows-${m}`, 'ci.yml'), `# ${m}\n`);
-        }
-        for (const m of ['app', 'lib', 'cli', 'mono']) {
-            await writeFile(join(scaffoldRoot, `AGENTS-${m}.md`), `# AGENTS ${m}\n`);
-        }
-        await mkdir(join(scaffoldRoot, 'docs'), { recursive: true });
-        for (const m of ['app', 'lib', 'cli', 'mono']) {
-            await writeFile(join(scaffoldRoot, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
-        }
-        await writeFile(join(scaffoldRoot, 'bun.lock'), '');
-        await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
-        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
-            await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
-        }
-        await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
-        const runner = createRealRunner(scaffoldRoot);
-        const work = await tempDir();
-        await expect(runner('app', work)).rejects.toThrow();
-    }, 60000); // 60s timeout for rsync + install
+    it('executes the app verification plan through an injected executor', async () => {
+        const actions: string[] = [];
+        const runner = createRealRunner('/source', async (action, projectRoot) => {
+            actions.push(`${action.kind}:${projectRoot}`);
+            return undefined;
+        });
 
-    it('passes quality gates for a valid monorepo scaffold', async () => {
-        const scaffoldRoot = await tempDir();
-        // Monorepo workspace scaffold
-        await mkdir(join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'src'), { recursive: true });
-        await mkdir(join(scaffoldRoot, 'src-monorepo', 'packages'), { recursive: true });
-        await mkdir(join(scaffoldRoot, 'src-monorepo', 'tooling', 'typescript'), { recursive: true });
-        await writeFile(
-            join(scaffoldRoot, 'src-monorepo', 'package.json'),
-            JSON.stringify({
-                name: '@test/mono-root',
-                workspaces: ['apps/*'],
-                scripts: {
-                    lint: "bun -e ''",
-                    typecheck: "bun -e ''",
-                    test: "bun -e ''",
-                    build: "bun -e ''",
-                    format: "bun -e ''",
-                },
-            }),
-        );
-        await writeFile(
-            join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'package.json'),
-            JSON.stringify({ name: '@test/server' }),
-        );
-        await writeFile(join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'src', 'index.ts'), 'export {};\n');
-        await writeFile(join(scaffoldRoot, 'src-monorepo', 'tooling', 'typescript', 'base.json'), '{}');
-        // Required dirs for rm during setup
-        await mkdir(join(scaffoldRoot, 'src-app'));
-        await mkdir(join(scaffoldRoot, 'src-lib'));
-        await mkdir(join(scaffoldRoot, 'src-cli'));
-        await writeFile(join(scaffoldRoot, 'package.json'), JSON.stringify({ name: 'runner-test' }));
-        const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
-        await writeFile(join(scaffoldRoot, '.prototools'), protoContents);
-        await writeFile(join(scaffoldRoot, 'tsconfig.template.json'), '{}');
-        for (const m of ['app', 'lib', 'cli', 'mono']) {
-            await mkdir(join(scaffoldRoot, '.github', `workflows-${m}`), { recursive: true });
-            await writeFile(join(scaffoldRoot, '.github', `workflows-${m}`, 'ci.yml'), `# ${m}\n`);
-        }
-        for (const m of ['app', 'lib', 'cli', 'mono']) {
-            await writeFile(join(scaffoldRoot, `AGENTS-${m}.md`), `# AGENTS ${m}\n`);
-        }
-        await mkdir(join(scaffoldRoot, 'docs'), { recursive: true });
-        for (const m of ['app', 'lib', 'cli', 'mono']) {
-            await writeFile(join(scaffoldRoot, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
-        }
-        await writeFile(join(scaffoldRoot, 'bun.lock'), '');
-        await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
-        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
-            await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
-        }
-        await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
-        await writeFile(join(scaffoldRoot, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
-        const runner = createRealRunner(scaffoldRoot);
-        const work = await tempDir();
-        await expect(runner('mono', work)).resolves.toBeUndefined();
-    }, 120000);
+        await runner('app', '/work');
+
+        expect(actions).toEqual([
+            'sync:/work',
+            'git-init:/work',
+            'setup:/work',
+            'install:/work',
+            'format:/work',
+            'snapshot:/work',
+            'lint:/work',
+            'typecheck:/work',
+            'test:/work',
+            'build:/work',
+            'git-status:/work',
+        ]);
+    });
+
+    it('routes mono through the complete monorepo plan', async () => {
+        const actions: string[] = [];
+        const runner = createRealRunner('/source', async (action) => {
+            actions.push(action.kind);
+            return '';
+        });
+
+        await runner('mono', '/work');
+
+        expect(actions).toEqual([
+            'sync',
+            'git-init',
+            'setup',
+            'install',
+            'format',
+            'snapshot',
+            'assert-scope-rewritten',
+            'assert-no-turbo',
+            'install',
+            'lint',
+            'typecheck',
+            'test',
+            'build',
+            'git-status',
+        ]);
+    });
+
+    it('reports a dirty generated app from an injected executor', async () => {
+        const runner = createRealRunner('/source', async (action) => {
+            return action.kind === 'git-status' ? ' M generated.ts' : '';
+        });
+
+        await expect(runner('app', '/work')).rejects.toThrow('Generated app project is dirty');
+    });
+
+    integrationTest(
+        'propagates a quality-gate failure from a generated minimal scaffold',
+        async () => {
+            // Create a minimal app scaffold that runSetupDirect can process.
+            const scaffoldRoot = await tempDir();
+            await mkdir(join(scaffoldRoot, 'src-app'), { recursive: true });
+            await writeFile(join(scaffoldRoot, 'src-app', 'index.ts'), 'const invalid: string = 1;\n');
+            await mkdir(join(scaffoldRoot, 'src-lib'));
+            await writeFile(join(scaffoldRoot, 'package.json'), JSON.stringify({ name: 'runner-test' }));
+            // bun install's prepare hook needs lefthook. Copy the project's .prototools.
+            const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
+            await writeFile(join(scaffoldRoot, '.prototools'), protoContents);
+            await mkdir(join(scaffoldRoot, 'src-monorepo'));
+            await writeFile(join(scaffoldRoot, 'tsconfig.template.json'), '{}');
+            for (const m of ['app', 'lib', 'cli', 'mono']) {
+                await mkdir(join(scaffoldRoot, '.github', `workflows-${m}`), { recursive: true });
+                await writeFile(join(scaffoldRoot, '.github', `workflows-${m}`, 'ci.yml'), `# ${m}\n`);
+            }
+            for (const m of ['app', 'lib', 'cli', 'mono']) {
+                await writeFile(join(scaffoldRoot, `AGENTS-${m}.md`), `# AGENTS ${m}\n`);
+            }
+            await mkdir(join(scaffoldRoot, 'docs'), { recursive: true });
+            for (const m of ['app', 'lib', 'cli', 'mono']) {
+                await writeFile(join(scaffoldRoot, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
+            }
+            await writeFile(join(scaffoldRoot, 'bun.lock'), '');
+            await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
+            for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+                await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
+            }
+            await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
+            const runner = createRealRunner(scaffoldRoot);
+            const work = await tempDir();
+            await expect(runner('app', work)).rejects.toThrow();
+        },
+        60000,
+    ); // 60s timeout for rsync + install
+
+    integrationTest(
+        'passes quality gates for a valid monorepo scaffold',
+        async () => {
+            const scaffoldRoot = await tempDir();
+            // Monorepo workspace scaffold
+            await mkdir(join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'src'), { recursive: true });
+            await mkdir(join(scaffoldRoot, 'src-monorepo', 'packages'), { recursive: true });
+            await mkdir(join(scaffoldRoot, 'src-monorepo', 'tooling', 'typescript'), { recursive: true });
+            await writeFile(
+                join(scaffoldRoot, 'src-monorepo', 'package.json'),
+                JSON.stringify({
+                    name: '@test/mono-root',
+                    workspaces: ['apps/*'],
+                    scripts: {
+                        lint: "bun -e ''",
+                        typecheck: "bun -e ''",
+                        test: "bun -e ''",
+                        build: "bun -e ''",
+                        format: "bun -e ''",
+                    },
+                }),
+            );
+            await writeFile(
+                join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'package.json'),
+                JSON.stringify({ name: '@test/server' }),
+            );
+            await writeFile(join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'src', 'index.ts'), 'export {};\n');
+            await writeFile(join(scaffoldRoot, 'src-monorepo', 'tooling', 'typescript', 'base.json'), '{}');
+            // Required dirs for rm during setup
+            await mkdir(join(scaffoldRoot, 'src-app'));
+            await mkdir(join(scaffoldRoot, 'src-lib'));
+            await mkdir(join(scaffoldRoot, 'src-cli'));
+            await writeFile(join(scaffoldRoot, 'package.json'), JSON.stringify({ name: 'runner-test' }));
+            const protoContents = await readFile(join(import.meta.dir, '../../../.prototools'), 'utf-8');
+            await writeFile(join(scaffoldRoot, '.prototools'), protoContents);
+            await writeFile(join(scaffoldRoot, 'tsconfig.template.json'), '{}');
+            for (const m of ['app', 'lib', 'cli', 'mono']) {
+                await mkdir(join(scaffoldRoot, '.github', `workflows-${m}`), { recursive: true });
+                await writeFile(join(scaffoldRoot, '.github', `workflows-${m}`, 'ci.yml'), `# ${m}\n`);
+            }
+            for (const m of ['app', 'lib', 'cli', 'mono']) {
+                await writeFile(join(scaffoldRoot, `AGENTS-${m}.md`), `# AGENTS ${m}\n`);
+            }
+            await mkdir(join(scaffoldRoot, 'docs'), { recursive: true });
+            for (const m of ['app', 'lib', 'cli', 'mono']) {
+                await writeFile(join(scaffoldRoot, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
+            }
+            await writeFile(join(scaffoldRoot, 'bun.lock'), '');
+            await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
+            for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+                await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
+            }
+            await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
+            await writeFile(join(scaffoldRoot, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
+            const runner = createRealRunner(scaffoldRoot);
+            const work = await tempDir();
+            await expect(runner('mono', work)).resolves.toBeUndefined();
+        },
+        120000,
+    );
 
     /** A ts-base copy whose `src-lib` promotes into a workspace with stubbed gates. `emits` is the
      * dist artifact list the stub `build` writes, standing in for the real `tsc` emit. */
@@ -348,21 +435,29 @@ describe('createRealRunner', () => {
         return root;
     }
 
-    it('passes quality gates for a valid lib scaffold', async () => {
-        const runner = createRealRunner(
-            await scaffoldLibRepo(['index.js', 'index.d.ts', 'browser.js', 'browser.d.ts']),
-        );
-        await expect(runner('lib', await tempDir())).resolves.toBeUndefined();
-    }, 120000);
+    integrationTest(
+        'passes quality gates for a valid lib scaffold',
+        async () => {
+            const runner = createRealRunner(
+                await scaffoldLibRepo(['index.js', 'index.d.ts', 'browser.js', 'browser.d.ts']),
+            );
+            await expect(runner('lib', await tempDir())).resolves.toBeUndefined();
+        },
+        120000,
+    );
 
-    it('routes lib mode through the dist-artifact gate, not the plain build branch', async () => {
-        // The load-bearing wiring assertion: cli/app only run `build`, which a workspace filter
-        // matching nothing satisfies with exit 0. Lib must reach verifyPromotedLib's artifact
-        // check instead, so an empty emit fails here. Rewiring lib into the cli/app branch
-        // silently drops smoke:dist and ships an empty package — this test is what catches it.
-        const runner = createRealRunner(await scaffoldLibRepo([]));
-        await expect(runner('lib', await tempDir())).rejects.toThrow('emitted no packages/lib/dist/index.js');
-    }, 120000);
+    integrationTest(
+        'routes lib mode through the dist-artifact gate, not the plain build branch',
+        async () => {
+            // The load-bearing wiring assertion: cli/app only run `build`, which a workspace filter
+            // matching nothing satisfies with exit 0. Lib must reach verifyPromotedLib's artifact
+            // check instead, so an empty emit fails here. Rewiring lib into the cli/app branch
+            // silently drops smoke:dist and ships an empty package — this test is what catches it.
+            const runner = createRealRunner(await scaffoldLibRepo([]));
+            await expect(runner('lib', await tempDir())).rejects.toThrow('emitted no packages/lib/dist/index.js');
+        },
+        120000,
+    );
 });
 
 // ============================================================================
@@ -403,7 +498,7 @@ describe('runGeneratedGate', () => {
 
 if (RUN_INTEGRATION_TESTS) {
     describe('verifyPromotedMonorepo (dirty git)', () => {
-        it('throws when git status is dirty after promotion', async () => {
+        integrationTest('throws when git status is dirty after promotion', async () => {
             const tmp = await tempDir();
             await mkdir(join(tmp, 'apps', 'server'), { recursive: true });
             await writeFile(
@@ -430,7 +525,7 @@ if (RUN_INTEGRATION_TESTS) {
     });
 
     describe('verifyPromotedMonorepo', () => {
-        it('passes when temp dir has no @SCOPE/ placeholder', async () => {
+        integrationTest('passes when temp dir has no @SCOPE/ placeholder', async () => {
             const tmp = await tempDir();
             await mkdir(join(tmp, 'apps', 'server'), { recursive: true });
             await writeFile(
@@ -453,7 +548,7 @@ if (RUN_INTEGRATION_TESTS) {
             await verifyPromotedMonorepo(tmp);
         });
 
-        it('fails when a generated-project gate fails', async () => {
+        integrationTest('fails when a generated-project gate fails', async () => {
             const tmp = await tempDir();
             await writeFile(
                 join(tmp, 'package.json'),
@@ -472,6 +567,14 @@ if (RUN_INTEGRATION_TESTS) {
             await $`git add -A`.cwd(tmp).quiet();
             await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(tmp).quiet();
             await expect(verifyPromotedMonorepo(tmp)).rejects.toThrow();
+        });
+    });
+}
+
+if (RUN_INTEGRATION_TESTS) {
+    describe('integration lane registration', () => {
+        it('registers every install-capable test case', () => {
+            expect(registeredIntegrationCases).toEqual(EXPECTED_INTEGRATION_CASES);
         });
     });
 }

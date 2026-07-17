@@ -47,9 +47,6 @@ afterEach(async () => {
 });
 
 describe('runScaffoldInstall', () => {
-    // runScaffoldInstall iterates both src-cli and src-monorepo (hardcoded).
-    // Tests must create both scaffold dirs to avoid ENOENT from bun install.
-
     it('creates @SCOPE/* symlinks for src-cli packages', async () => {
         const root = await tempRoot();
         await makeBothScaffolds(root);
@@ -86,8 +83,54 @@ describe('runScaffoldInstall', () => {
         expect(content).toBe('real');
     });
 
-    it('uses frozen offline installs for every scaffold', async () => {
+    it('does not install dependencies in the default lane', async () => {
+        const root = await tempRoot();
+        await makeBothScaffolds(root);
+        const installs: string[] = [];
+
+        await runScaffoldInstall(root, {
+            installDependencies: false,
+            install: async (path) => {
+                installs.push(path);
+            },
+        });
+
+        expect(installs).toEqual([]);
+    });
+
+    it('installs every scaffold only when explicitly enabled', async () => {
+        const root = await tempRoot();
+        await makeBothScaffolds(root);
+        const installs: string[] = [];
+
+        await runScaffoldInstall(root, {
+            installDependencies: true,
+            install: async (path) => {
+                installs.push(path);
+            },
+        });
+
+        expect(installs).toEqual([join(root, 'src-app'), join(root, 'src-cli'), join(root, 'src-monorepo')]);
+    });
+
+    it('reports the scaffold path and frozen-lockfile expectation when installation fails', async () => {
+        const root = await tempRoot();
+        await makeBothScaffolds(root);
+
+        await expect(
+            runScaffoldInstall(root, {
+                installDependencies: true,
+                install: async () => {
+                    throw new Error('cache miss');
+                },
+            }),
+        ).rejects.toThrow(
+            `Failed to install scaffold dependencies in ${join(root, 'src-app')}; expected bun install --frozen-lockfile to succeed`,
+        );
+    });
+
+    it('uses frozen-lockfile installs for the explicit integration lane', async () => {
         const source = await readFile(join(import.meta.dir, '../../divergence/scaffold-install.ts'), 'utf-8');
-        expect(source.match(/\$`bun install[^`]*`/g)).toEqual(['$`bun install --silent --frozen-lockfile --offline`']);
+        expect(source.match(/\$`bun install[^`]*`/g)).toEqual(['$`bun install --silent --frozen-lockfile`']);
     });
 });

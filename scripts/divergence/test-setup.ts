@@ -9,6 +9,31 @@ const ALL_MODES = ['app', 'lib', 'cli', 'mono'] as const;
 
 type Mode = (typeof ALL_MODES)[number];
 
+/** One deterministic operation in the generated-project verification plan. */
+export type GeneratedProjectAction =
+    | { kind: 'sync'; projectRoot: string }
+    | { kind: 'setup'; mode: Mode }
+    | {
+          kind:
+              | 'git-init'
+              | 'assert-scope-rewritten'
+              | 'assert-no-turbo'
+              | 'install'
+              | 'format'
+              | 'snapshot'
+              | 'lint'
+              | 'typecheck'
+              | 'test'
+              | 'build'
+              | 'git-status';
+      };
+
+/** Executes a generated-project action, allowing hermetic plan tests to inject a recorder. */
+export type GeneratedProjectExecutor = (
+    action: GeneratedProjectAction,
+    projectRoot: string,
+) => Promise<string | undefined>;
+
 /** Validate user-supplied mode args. Returns validated list or an error string. */
 export function validateModes(args: string[]): Mode[] | string {
     if (args.length === 0) return [...ALL_MODES];
@@ -76,28 +101,28 @@ export async function runGeneratedGate(label: string, command: () => Promise<unk
     }
 }
 
+async function executeGeneratedProjectAction(
+    action: GeneratedProjectAction,
+    projectRoot: string,
+    executor?: GeneratedProjectExecutor,
+): Promise<string | undefined> {
+    if (executor) return executor(action, projectRoot);
+    const { executeGeneratedProjectAction } = await import('./test-setup-executor');
+    return executeGeneratedProjectAction(action, projectRoot, assertNoMatches, runSetupDirect);
+}
+
 /** Verify a freshly promoted monorepo through the complete generated-project gate. */
-export async function verifyPromotedMonorepo(tmp: string): Promise<void> {
-    await assertNoMatches(
-        tmp,
-        '@SCOPE/',
-        ['*.json', '*.ts', '*.tsx', '!node_modules/**', '!.git/**'],
-        'Scope rewriting failed: @SCOPE/ placeholder remains',
-    );
-    await assertNoMatches(
-        tmp,
-        '(?i)turbo(repo)?',
-        ['package.json', '*.ts', '*.json', '!docs/**', '!node_modules/**', '!.git/**'],
-        'Turbo reference remains in generated monorepo',
-    );
-    await runGeneratedGate('frozen install', () => $`bun install --frozen-lockfile`.cwd(tmp).quiet());
-    await runGeneratedGate('lint', () => $`bun run lint`.cwd(tmp).quiet());
-    await runGeneratedGate('typecheck', () => $`bun run typecheck`.cwd(tmp).quiet());
-    await runGeneratedGate('test', () => $`bun run test`.cwd(tmp).quiet());
-    await runGeneratedGate('build', () => $`bun run build`.cwd(tmp).quiet());
-    const gitStatus = await $`git status --porcelain`.cwd(tmp).quiet();
-    if (gitStatus.text().trim() !== '') {
-        throw new Error(`Generated monorepo has dirty git status after promotion:\n${gitStatus.text()}`);
+export async function verifyPromotedMonorepo(tmp: string, executor?: GeneratedProjectExecutor): Promise<void> {
+    await executeGeneratedProjectAction({ kind: 'assert-scope-rewritten' }, tmp, executor);
+    await executeGeneratedProjectAction({ kind: 'assert-no-turbo' }, tmp, executor);
+    await runGeneratedGate('frozen install', () => executeGeneratedProjectAction({ kind: 'install' }, tmp, executor));
+    await runGeneratedGate('lint', () => executeGeneratedProjectAction({ kind: 'lint' }, tmp, executor));
+    await runGeneratedGate('typecheck', () => executeGeneratedProjectAction({ kind: 'typecheck' }, tmp, executor));
+    await runGeneratedGate('test', () => executeGeneratedProjectAction({ kind: 'test' }, tmp, executor));
+    await runGeneratedGate('build', () => executeGeneratedProjectAction({ kind: 'build' }, tmp, executor));
+    const gitStatus = await executeGeneratedProjectAction({ kind: 'git-status' }, tmp, executor);
+    if (String(gitStatus ?? '').trim() !== '') {
+        throw new Error(`Generated monorepo has dirty git status after promotion:\n${gitStatus}`);
     }
 }
 
@@ -151,34 +176,38 @@ export async function verifyPromotedLib(tmp: string): Promise<void> {
  * Create the real smoke-test runner that rsyncs the repo, runs setup, installs,
  * and checks. Exported so tests can verify the shell commands are formed correctly.
  */
-export function createRealRunner(projectRoot: string): (mode: Mode, tmp: string) => Promise<void> {
+export function createRealRunner(
+    projectRoot: string,
+    executor?: GeneratedProjectExecutor,
+): (mode: Mode, tmp: string) => Promise<void> {
     return async (mode, tmp) => {
-        await $`rsync -a --exclude node_modules --exclude .git --exclude .coverage --exclude dist ${projectRoot}/ ${tmp}/`.quiet();
-        await $`git init -q`.cwd(tmp).quiet();
-        await runSetupDirect(mode, { noDb: false, noConfig: false }, tmp);
+        await executeGeneratedProjectAction({ kind: 'sync', projectRoot }, tmp, executor);
+        await executeGeneratedProjectAction({ kind: 'git-init' }, tmp, executor);
+        await executeGeneratedProjectAction({ kind: 'setup', mode }, tmp, executor);
         // Scope replacement can change import sort order. Normalize only after
         // dependencies are available, then snapshot the generated baseline.
-        await runGeneratedGate('bootstrap frozen install', () => $`bun install --frozen-lockfile`.cwd(tmp).quiet());
-        await runGeneratedGate('post-scope format', () => $`bun run format`.cwd(tmp).quiet());
-        await $`git add -A`.cwd(tmp).quiet();
-        await $`git -c user.name=ts-base -c user.email=ts-base@example.invalid commit -q -m "chore: snapshot generated baseline"`
-            .cwd(tmp)
-            .quiet();
+        await runGeneratedGate('bootstrap frozen install', () =>
+            executeGeneratedProjectAction({ kind: 'install' }, tmp, executor),
+        );
+        await runGeneratedGate('post-scope format', () =>
+            executeGeneratedProjectAction({ kind: 'format' }, tmp, executor),
+        );
+        await executeGeneratedProjectAction({ kind: 'snapshot' }, tmp, executor);
         if (mode === 'mono') {
-            await verifyPromotedMonorepo(tmp);
+            await verifyPromotedMonorepo(tmp, executor);
             return;
         }
-        await $`bun run lint`.cwd(tmp).quiet();
-        await $`bun run typecheck`.cwd(tmp).quiet();
-        await $`bun run test`.cwd(tmp).quiet();
+        await runGeneratedGate('lint', () => executeGeneratedProjectAction({ kind: 'lint' }, tmp, executor));
+        await runGeneratedGate('typecheck', () => executeGeneratedProjectAction({ kind: 'typecheck' }, tmp, executor));
+        await runGeneratedGate('test', () => executeGeneratedProjectAction({ kind: 'test' }, tmp, executor));
         if (mode === 'lib') {
             await verifyPromotedLib(tmp);
         } else if (mode === 'cli' || mode === 'app') {
-            await $`bun run build`.cwd(tmp).quiet();
+            await runGeneratedGate('build', () => executeGeneratedProjectAction({ kind: 'build' }, tmp, executor));
         }
-        const gitStatus = await $`git status --porcelain`.cwd(tmp).quiet();
-        if (gitStatus.text().trim() !== '') {
-            throw new Error(`Generated ${mode} project is dirty after verification:\n${gitStatus.text()}`);
+        const gitStatus = await executeGeneratedProjectAction({ kind: 'git-status' }, tmp, executor);
+        if (String(gitStatus ?? '').trim() !== '') {
+            throw new Error(`Generated ${mode} project is dirty after verification:\n${gitStatus}`);
         }
     };
 }

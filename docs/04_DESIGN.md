@@ -17,5 +17,6 @@ sync: [T3]
 
 | Command | Environment | Behavior |
 |---|---|---|
-| `bun test` / `bun run test` | `NODE_ENV=test` for the package script | Hermetic coverage lane; scaffold dependency preparation uses frozen lockfiles in offline mode and network-install tests are not registered. |
-| `bun run test:integration` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=1` | Runs the full coverage lane plus the three network-backed scaffold-promotion tests. |
+| `bun test` | `TS_BASE_TEST_INTEGRATION` absent | Hermetic coverage lane; install-capable tests are not registered and no lifecycle script runs. |
+| `bun run test` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=0` | Hermetic coverage lane; pretest creates local `@SCOPE/*` workspace symlinks without spawning `bun install`. |
+| `bun run test:integration` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=1` | Explicitly installs all scaffold dependencies with `--frozen-lockfile`, then runs the full coverage lane plus every install-capable generated-project test. Invalid lane values fail before tests register. |
