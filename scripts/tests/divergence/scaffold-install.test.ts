@@ -23,9 +23,10 @@ async function tempRoot(): Promise<string> {
     return root;
 }
 
-/** Create both scaffold structures with minimal package.json files. */
+/** Create all scaffold structures with minimal package.json files. */
 async function makeBothScaffolds(root: string): Promise<void> {
     for (const scaffold of [
+        { dir: 'src-app', packages: ['config', 'utils'] },
         { dir: 'src-cli', packages: ['utils'] },
         { dir: 'src-monorepo', packages: ['api', 'config', 'db', 'utils'] },
     ]) {

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '@SCOPE/utils';
 
 const ConfigSchema = z.object({
     port: z.coerce.number().int().min(1).max(65535).default(3000),

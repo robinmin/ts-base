@@ -1,7 +1,7 @@
 import { readdir, rm, symlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { $ } from 'bun';
-import { APP_SCRIPTS, LIB_SCRIPTS } from '../_modes';
+import { LIB_SCRIPTS } from '../_modes';
 import { pruneModeScopedCapabilities, wireAgentSkillsSymlink } from '../agent-convergence/capabilities';
 import type { Mode } from '../agent-convergence/types';
 import { logger } from '../lib/logger';
@@ -106,24 +106,6 @@ const MINIMAL_APP_ENTRY = `const server = Bun.serve({
 
 con${''}sole.info(\`Server running at http://localhost:\${server.port}\`);
 `;
-
-/** Mutate a package.json object for application mode: set scripts, optionally strip db/config deps. */
-export function patchApp(pkg: PackageJson, flags: CleanupFlags): void {
-    pkg.scripts = APP_SCRIPTS;
-
-    if (flags.noDb && pkg.dependencies?.['@libsql/client']) {
-        delete pkg.dependencies['@libsql/client'];
-        if (Object.keys(pkg.dependencies).length === 0) {
-            delete pkg.dependencies;
-        }
-    }
-    if (flags.noConfig && pkg.dependencies?.zod) {
-        delete pkg.dependencies.zod;
-        if (Object.keys(pkg.dependencies).length === 0) {
-            delete pkg.dependencies;
-        }
-    }
-}
 
 /** Mutate a package.json object for library mode: set exports, strip zod, add TS peer dep. */
 export function patchLib(pkg: PackageJson): void {
@@ -266,8 +248,13 @@ async function resolveToolingSymlinks(srcTooling: string, realTooling: string): 
     await walk(srcTooling);
 }
 
-async function setupWorkspace(root: string, mode: 'cli' | 'mono', scope: string): Promise<void> {
-    const srcDir = mode === 'cli' ? 'src-cli' : 'src-monorepo';
+async function setupWorkspace(
+    root: string,
+    mode: 'app' | 'cli' | 'mono',
+    scope: string,
+    flags?: CleanupFlags,
+): Promise<void> {
+    const srcDir = mode === 'cli' ? 'src-cli' : mode === 'mono' ? 'src-monorepo' : 'src-app';
     const srcRoot = `${root}/${srcDir}`;
 
     for (const entry of ['apps', 'packages']) {
@@ -281,6 +268,26 @@ async function setupWorkspace(root: string, mode: 'cli' | 'mono', scope: string)
     const wsPkg = (await Bun.file(`${srcRoot}/package.json`).json()) as PackageJson;
     wsPkg.name = flatPkg.name ?? 'app';
     await writePackageJson(root, wsPkg);
+
+    // App-mode cleanup (before srcDir removal so @SCOPE placeholders are still present)
+    if (mode === 'app' && flags) {
+        if (flags.noDb) {
+            await rm(`${root}/apps/app/src/db.example.ts`, { force: true });
+        }
+        if (flags.noConfig) {
+            await rm(`${root}/packages/config`, { recursive: true, force: true });
+            const appPkgPath = `${root}/apps/app/package.json`;
+            const appPkg = (await Bun.file(appPkgPath).json()) as PackageJson;
+            if (appPkg.dependencies?.['@SCOPE/config']) {
+                delete appPkg.dependencies['@SCOPE/config'];
+                if (Object.keys(appPkg.dependencies).length === 0) {
+                    delete appPkg.dependencies;
+                }
+            }
+            await Bun.write(appPkgPath, `${JSON.stringify(appPkg, null, 4)}\n`);
+            await Bun.write(`${root}/apps/app/src/index.ts`, MINIMAL_APP_ENTRY);
+        }
+    }
 
     await rm(`${srcRoot}`, { recursive: true, force: true });
     for (const dir of ['src-app', 'src-lib', 'src-cli', 'src-monorepo']) {
@@ -296,9 +303,9 @@ async function setupWorkspace(root: string, mode: 'cli' | 'mono', scope: string)
     await moveWorkflows(root, mode);
 }
 
-async function setupFlat(root: string, mode: 'app' | 'lib', flags: CleanupFlags): Promise<void> {
-    const keep = mode === 'app' ? 'src-app' : 'src-lib';
-    const drop = mode === 'app' ? 'src-lib' : 'src-app';
+async function setupFlat(root: string, mode: 'lib', _flags: CleanupFlags): Promise<void> {
+    const keep = 'src-lib';
+    const drop = 'src-app';
 
     if (!(await Bun.file(`${root}/${keep}/index.ts`).exists())) {
         fail(`expected ${keep}/ to exist — is this an unmodified template checkout?`);
@@ -309,22 +316,8 @@ async function setupFlat(root: string, mode: 'app' | 'lib', flags: CleanupFlags)
     await rm(`${root}/src-cli`, { recursive: true, force: true });
     await rm(`${root}/src-monorepo`, { recursive: true, force: true });
 
-    if (mode === 'app') {
-        if (flags.noDb) {
-            await rm(`${root}/src/db.example.ts`, { force: true });
-        }
-        if (flags.noConfig) {
-            await rm(`${root}/src/config.ts`, { force: true });
-            await Bun.write(`${root}/src/index.ts`, MINIMAL_APP_ENTRY);
-        }
-    }
-
     const pkg = await readPackageJson(root);
-    if (mode === 'app') {
-        patchApp(pkg, flags);
-    } else {
-        patchLib(pkg);
-    }
+    patchLib(pkg);
     await writePackageJson(root, pkg);
 
     if (mode === 'lib') {
@@ -365,9 +358,9 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
     const flags = parseCleanupFlags(args);
     logger.info(`Setting up in ${mode} mode...`);
 
-    if (mode === 'cli' || mode === 'mono') {
+    if (mode === 'app' || mode === 'cli' || mode === 'mono') {
         const scope = deriveScope((await readPackageJson(projectRoot)).name);
-        await setupWorkspace(projectRoot, mode, scope);
+        await setupWorkspace(projectRoot, mode, scope, flags);
     } else {
         await setupFlat(projectRoot, mode, flags);
     }
@@ -450,9 +443,9 @@ export async function runSetupDirect(mode: Mode, flags: CleanupFlags, projectRoo
 
     logger.info(`Setting up in ${mode} mode...`);
 
-    if (mode === 'cli' || mode === 'mono') {
+    if (mode === 'app' || mode === 'cli' || mode === 'mono') {
         const scope = deriveScope((await readPackageJson(projectRoot)).name);
-        await setupWorkspace(projectRoot, mode, scope);
+        await setupWorkspace(projectRoot, mode, scope, flags);
     } else {
         await setupFlat(projectRoot, mode, flags);
     }

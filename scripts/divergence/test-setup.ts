@@ -51,7 +51,8 @@ export async function testEachMode(
     return 0;
 }
 
-async function assertNoMatches(tmp: string, pattern: string, globs: string[], message: string): Promise<void> {
+/** Assert that ripgrep finds zero matches for `pattern` in `tmp`. Throws on match or search failure. */
+export async function assertNoMatches(tmp: string, pattern: string, globs: string[], message: string): Promise<void> {
     const args = ['rg', '-n', pattern, tmp, ...globs.flatMap((glob) => ['-g', glob])];
     const result = await $`${args}`.quiet().nothrow();
     if (result.exitCode === 0) {
@@ -62,7 +63,8 @@ async function assertNoMatches(tmp: string, pattern: string, globs: string[], me
     }
 }
 
-async function runGeneratedGate(label: string, command: () => Promise<unknown>): Promise<void> {
+/** Wrap a command execution so failures carry the gate label and any shell output. */
+export async function runGeneratedGate(label: string, command: () => Promise<unknown>): Promise<void> {
     try {
         await command();
     } catch (error) {
@@ -123,7 +125,7 @@ export function createRealRunner(projectRoot: string): (mode: Mode, tmp: string)
         await $`bun run lint`.cwd(tmp).quiet();
         await $`bun run typecheck`.cwd(tmp).quiet();
         await $`bun run test`.cwd(tmp).quiet();
-        if (mode === 'lib' || mode === 'cli') {
+        if (mode === 'lib' || mode === 'cli' || mode === 'app') {
             await $`bun run build`.cwd(tmp).quiet();
         }
         const gitStatus = await $`git status --porcelain`.cwd(tmp).quiet();

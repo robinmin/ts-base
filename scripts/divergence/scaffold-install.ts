@@ -4,6 +4,7 @@ import { $ } from 'bun';
 import { logger } from '../lib/logger';
 
 const SCAFFOLDS = [
+    { dir: 'src-app', packages: ['config', 'utils'] },
     { dir: 'src-cli', packages: ['utils'] },
     { dir: 'src-monorepo', packages: ['api', 'config', 'db', 'utils'] },
 ];

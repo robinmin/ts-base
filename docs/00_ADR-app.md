@@ -12,11 +12,11 @@ A Bun + TypeScript + Biome **application** — a single deployable HTTP service.
 
 ## ADR-001 — Flat single-package layout
 
-**Decision.** Source lives directly under `src/`, with tests alongside in `src/tests/*.test.ts`. No workspaces, no monorepo tooling.
+**Decision.** Source lives in `apps/app/src/`, shared packages in `packages/`, and shared tooling in `tooling/`. Bun workspaces (`apps/*`, `packages/*`) with dependency-aware scripts (`bun run --filter`).
 
-**Rationale.** A single deployable has no second package to share with. Workspaces and a build orchestrator (Turbo) would be pure overhead. Flat layout keeps `tsconfig`, lint, and test config singular and obvious.
+**Rationale.** The workspace layout keeps the app deployable's boundary clear (`apps/app`) while allowing shared config and utility packages to evolve alongside it. The monorepo fallback means no Turbo build orchestrator — Bun workspace filters are sufficient.
 
-**Consequences.** If the project later grows a second deployable or a shared library, this decision must be revisited — promotion to a workspace layout is a structural change, not an incremental one.
+**Consequences.** If the project later adds a second deployable or grows significantly, the full monorepo mode switch-over is a single-file change (adding a second `apps/*` workspace and updating `package.json` workspaces).
 
 ---
 

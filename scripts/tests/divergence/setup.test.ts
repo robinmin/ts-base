@@ -17,7 +17,6 @@ import {
     normalizePromotedScopeImports,
     parseCleanupFlags,
     parseModeArg,
-    patchApp,
     patchLib,
     promoteTsconfig,
     readPackageJson,
@@ -184,66 +183,6 @@ describe('normalizePromotedScopeImports', () => {
             `import type { ContractRouterClient } from '@orpc/contract';\n` +
             `import type { planetContract } from '@${scope}/api';`;
         expect(normalizePromotedScopeImports(input, scope)).toBe(input);
-    });
-});
-
-// ============================================================================
-// patchApp
-// ============================================================================
-
-describe('patchApp', () => {
-    it('sets scripts to APP_SCRIPTS', () => {
-        const pkg: Record<string, unknown> = {};
-        patchApp(pkg, { noDb: false, noConfig: false });
-        expect(pkg.scripts).toBeDefined();
-    });
-
-    it('deletes @libsql/client when noDb flag and dependency exists', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { '@libsql/client': '^1', zod: '^3' },
-        };
-        patchApp(pkg, { noDb: true, noConfig: false });
-        expect((pkg.dependencies as Record<string, string>)['@libsql/client']).toBeUndefined();
-        expect((pkg.dependencies as Record<string, string>).zod).toBe('^3');
-    });
-
-    it('deletes entire dependencies object when noDb removes last dep', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { '@libsql/client': '^1' },
-        };
-        patchApp(pkg, { noDb: true, noConfig: false });
-        expect(pkg.dependencies).toBeUndefined();
-    });
-
-    it('deletes zod when noConfig flag and dependency exists', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { zod: '^3', '@libsql/client': '^1' },
-        };
-        patchApp(pkg, { noDb: false, noConfig: true });
-        expect((pkg.dependencies as Record<string, string>).zod).toBeUndefined();
-        expect((pkg.dependencies as Record<string, string>)['@libsql/client']).toBe('^1');
-    });
-
-    it('deletes entire dependencies when noConfig removes last dep (zod only)', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { zod: '^3' },
-        };
-        patchApp(pkg, { noDb: false, noConfig: true });
-        expect(pkg.dependencies).toBeUndefined();
-    });
-
-    it('does nothing to dependencies when flags are false', () => {
-        const pkg: Record<string, unknown> = {
-            dependencies: { zod: '^3', '@libsql/client': '^1' },
-        };
-        patchApp(pkg, { noDb: false, noConfig: false });
-        expect(pkg.dependencies).toEqual({ zod: '^3', '@libsql/client': '^1' });
-    });
-
-    it('does nothing when dependencies are missing entirely', () => {
-        const pkg: Record<string, unknown> = {};
-        patchApp(pkg, { noDb: true, noConfig: true });
-        expect(pkg.dependencies).toBeUndefined();
     });
 });
 
@@ -502,16 +441,25 @@ describe('runSetupDirect (app mode)', () => {
         await Promise.all(tmpRoots.map((t) => rm(t, { recursive: true, force: true })));
     });
 
-    /** Create the minimal file tree runSetupDirect needs for app mode. */
+    /** Create the minimal file tree runSetupDirect needs for app workspace mode. */
     async function scaffoldApp(root: string): Promise<void> {
-        // Source scaffold — setupFlat does `mv src-app src`
-        await mkdir(join(root, 'src-app'), { recursive: true });
-        await writeFile(join(root, 'src-app', 'index.ts'), '// app entry\n');
+        // Workspace scaffold
+        await mkdir(join(root, 'src-app', 'apps', 'app', 'src'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'packages', 'config'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'packages', 'utils'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'tooling'), { recursive: true });
+        await writeFile(join(root, 'src-app', 'package.json'), JSON.stringify({ name: 'ws-root' }));
+        await writeFile(join(root, 'src-app', 'apps', 'app', 'package.json'), JSON.stringify({ name: '@SCOPE/app' }));
+        await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'index.ts'), '// app entry\n');
+        await writeFile(
+            join(root, 'src-app', 'packages', 'config', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/config' }),
+        );
         // Drop scaffolds (must exist for rm)
         await mkdir(join(root, 'src-lib'));
         await mkdir(join(root, 'src-cli'));
         await mkdir(join(root, 'src-monorepo'));
-        // package.json with name needed for deriveScope + capabilites
+        // package.json with name needed for deriveScope + capabilities
         await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'my-test-app' }));
         // tsconfig variants
         await writeFile(join(root, 'tsconfig.app.json'), '{}');
@@ -544,17 +492,18 @@ describe('runSetupDirect (app mode)', () => {
         await writeFile(join(root, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
     }
 
-    it('runs app-mode setup end to end', async () => {
+    it('runs app-mode setup end to end (workspace promotion)', async () => {
         const root = await tempDir();
         await scaffoldApp(root);
 
         const code = await runSetupDirect('app', { noDb: false, noConfig: false }, root);
         expect(code).toBe(0);
 
-        // src-app promoted to src/
-        expect(await Bun.file(join(root, 'src', 'index.ts')).exists()).toBe(true);
+        // Workspace promoted — check workspace structure
+        expect(await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).exists()).toBe(true);
+        expect(await Bun.file(join(root, 'packages', 'config', 'package.json')).exists()).toBe(true);
         // Scaffold dirs removed
-        expect(await Bun.file(join(root, 'src-app', 'index.ts')).exists()).toBe(false);
+        expect(await Bun.file(join(root, 'src-app')).exists()).toBe(false);
         expect(await Bun.file(join(root, 'src-lib')).exists()).toBe(false);
         // AGENTS.md swapped
         expect(await Bun.file(join(root, 'AGENTS.md')).exists()).toBe(true);
@@ -565,23 +514,27 @@ describe('runSetupDirect (app mode)', () => {
         expect(await Bun.file(join(root, 'bun.lock')).exists()).toBe(false);
     });
 
-    it('runs app-mode with --no-db and --no-config flags', async () => {
+    it('runs app-mode with --no-db and --no-config flags (workspace)', async () => {
         const root = await tempDir();
         await scaffoldApp(root);
-        // Add deps so we can verify stripping
+        // Add db.example.ts so we can verify --no-db stripping
+        await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'db.example.ts'), '// db example\n');
+        // Add config package content
         await writeFile(
-            join(root, 'package.json'),
-            JSON.stringify({
-                name: 'my-test-app',
-                dependencies: { '@libsql/client': '^1', zod: '^3' },
-            }),
+            join(root, 'src-app', 'packages', 'config', 'package.json'),
+            JSON.stringify({ name: '@SCOPE/config', dependencies: { zod: '^3' } }),
         );
 
         const code = await runSetupDirect('app', { noDb: true, noConfig: true }, root);
         expect(code).toBe(0);
 
-        const pkg = await readPackageJson(root);
-        expect(pkg.dependencies).toBeUndefined();
+        // db.example.ts removed
+        expect(await Bun.file(join(root, 'apps', 'app', 'src', 'db.example.ts')).exists()).toBe(false);
+        // config package removed
+        expect(await Bun.file(join(root, 'packages', 'config')).exists()).toBe(false);
+        // app entry rewritten to minimal (no config import)
+        const appIndex = await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).text();
+        expect(appIndex).not.toContain('config');
     });
 });
 
@@ -816,11 +769,15 @@ describe('runSetup (CLI entry)', () => {
         await Promise.all(tmpRoots.map((t) => rm(t, { recursive: true, force: true })));
     });
 
-    it('runs full setup via CLI args for app mode', async () => {
+    it('runs full setup via CLI args for app mode (workspace)', async () => {
         const root = await tempDir();
-        // Minimal app scaffold — same as runSetupDirect app test
-        await mkdir(join(root, 'src-app'), { recursive: true });
-        await writeFile(join(root, 'src-app', 'index.ts'), '// app\n');
+        // Workspace app scaffold
+        await mkdir(join(root, 'src-app', 'apps', 'app', 'src'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'packages', 'config'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'packages', 'utils'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'tooling'), { recursive: true });
+        await writeFile(join(root, 'src-app', 'package.json'), JSON.stringify({ name: 'ws-root' }));
+        await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'index.ts'), '// app\n');
         await mkdir(join(root, 'src-lib'));
         await mkdir(join(root, 'src-cli'));
         await mkdir(join(root, 'src-monorepo'));
@@ -850,6 +807,7 @@ describe('runSetup (CLI entry)', () => {
 
         const code = await runSetup(['--mode=app', '--no-db'], root);
         expect(code).toBe(0);
-        expect(await Bun.file(join(root, 'src', 'index.ts')).exists()).toBe(true);
+        // Workspace promoted - apps/app/src/index.ts exists, not flat src/
+        expect(await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).exists()).toBe(true);
     });
 });

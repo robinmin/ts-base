@@ -4,7 +4,7 @@ Guidance for AI coding agents working in this repository. `CLAUDE.md` and `GEMIN
 
 ## Project
 
-Bun + TypeScript + Biome application. Flat single-package layout — `src/` is the source root, `tests/` sits alongside.
+Bun + TypeScript + Biome application. Workspace-based monorepo layout — `apps/app/` is the server, `packages/config/` and `packages/utils/` are shared packages, `tooling/` holds shared config.
 
 - **Runtime:** `Bun.serve` HTTP server. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
 - **Package manager / test runner:** Bun `1.3.14`. No npm/pnpm/yarn.
@@ -38,7 +38,7 @@ so the two axes never collide. Read it before editing any doc below. Each number
 its contract as YAML frontmatter (constitution §4.3).
 
 | Doc | Owns the question | Authority | Read / edit when |
-|-----|-------------------|-----------|------------------|
+| ----- | ------------------- | ----------- | ------------------ |
 | `docs/00_ADR.md` | **WHY** — which cross-cutting decision was made, and the one-line reason | **Authoritative** (wins all) | Read before any structural change; add a dated entry before diverging from a decision |
 | `docs/01_PRD.md` | **WHAT** — product vision, users, scope (in / out / deferred) | **Authoritative on scope** | Read before adding a command/feature; edit when scope changes |
 | `docs/02_ROADMAP.md` | **WHEN** — phases, current vs deferred, sequencing | Derived | Read to place work in a phase; edit when phase status changes |
@@ -68,8 +68,9 @@ bun run typecheck  # tsc --noEmit only
 bun run format     # biome check --write          (autofix)
 bun run autofix    # format then type-check
 bun run test       # bun test with coverage
-bun run start      # bun run src/index.ts
-bun run dev        # bun --watch run src/index.ts
+bun run start      # bun run apps/app/src/index.ts
+bun run dev        # workspace-aware dev (--filter)
+bun run build      # workspace-aware build
 ```
 
 ## Verification gate (all must pass before "done")
