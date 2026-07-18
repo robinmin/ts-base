@@ -331,6 +331,15 @@ describe('lib release scaffold', () => {
         expect(workflow).toContain("steps.rp.outputs['packages/lib--release_created']");
         expect(workflow).toContain('working-directory: packages/lib');
         expect(workflow).toContain('run: bunx jsr publish');
+
+        // npm must publish from packages/lib; jsr must stay at root (where jsr.json lives).
+        const stepBlock = (name: string): string =>
+            workflow.match(new RegExp(`- name: ${name}\\n([\\s\\S]*?)(?=\\n {6}- name:|\\n*$)`))?.[1] ?? '';
+        const npmBlock = stepBlock('publish to npm');
+        const jsrBlock = stepBlock('publish to JSR');
+        expect(npmBlock).toMatch(/working-directory:\s*packages\/lib/);
+        expect(jsrBlock).toMatch(/run:\s*bunx jsr publish/);
+        expect(jsrBlock).not.toMatch(/working-directory:/);
     });
 });
 
