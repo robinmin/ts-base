@@ -39,7 +39,7 @@ so the two axes never collide. Read it before editing any doc below. Each number
 its contract as YAML frontmatter (constitution §4.3).
 
 | Doc | Owns the question | Authority | Read / edit when |
-|-----|-------------------|-----------|------------------|
+| ----- | ------------------- | ----------- | ------------------ |
 | `docs/00_ADR.md` | **WHY** — which cross-cutting decision was made, and the one-line reason | **Authoritative** (wins all) | Read before any structural change; add a dated entry before diverging from a decision |
 | `docs/01_PRD.md` | **WHAT** — product vision, users, scope (in / out / deferred) | **Authoritative on scope** | Read before adding a command/feature; edit when scope changes |
 | `docs/02_ROADMAP.md` | **WHEN** — phases, current vs deferred, sequencing | Derived | Read to place work in a phase; edit when phase status changes |
@@ -96,7 +96,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts`), using `bun:test`.
-- Coverage target is **line >= 90% and function >= 90% in aggregate** (`coverageThreshold` in `bunfig.toml`).
+- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation.
 - For CLI stdout assertions, spy on `process.stdout.write` (the CLI uses it directly so output is testable without log-format coupling).
 

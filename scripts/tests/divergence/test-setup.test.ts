@@ -652,3 +652,48 @@ describe('verifyPromotedLib', () => {
         await expect(verifyPromotedLib(tmp)).rejects.toThrow('smoke:dist');
     });
 });
+
+// ============================================================================
+// Per-package bunfig.toml coverage gate (negative control)
+// ============================================================================
+
+describe('per-package coverage gate', () => {
+    it('fires when a package has an uncovered function', async () => {
+        const tmp = await mkdtemp(join(tmpdir(), 'cov-gate-'));
+        tmpRoots.push(tmp);
+        await mkdir(join(tmp, 'src'), { recursive: true });
+        await mkdir(join(tmp, 'tests'), { recursive: true });
+        await writeFile(
+            join(tmp, 'bunfig.toml'),
+            '[test]\ncoverage = true\ncoverageThreshold = { lines = 0.99, functions = 0.99 }\ncoverageSkipTestFiles = true\n',
+        );
+        await writeFile(
+            join(tmp, 'src', 'index.ts'),
+            'export function covered() { return 1; }\nexport function uncovered() { return 2; }\n',
+        );
+        await writeFile(
+            join(tmp, 'tests', 'index.test.ts'),
+            "import { describe, expect, it } from 'bun:test';\nimport { covered } from '../src/index';\n\ndescribe('gate', () => {\n  it('covers one function', () => { expect(covered()).toBe(1); });\n});\n",
+        );
+        const result = await $`bun test`.cwd(tmp).quiet().nothrow();
+        expect(result.exitCode).toBe(1);
+    });
+
+    it('passes when all functions are covered', async () => {
+        const tmp = await mkdtemp(join(tmpdir(), 'cov-gate-ok-'));
+        tmpRoots.push(tmp);
+        await mkdir(join(tmp, 'src'), { recursive: true });
+        await mkdir(join(tmp, 'tests'), { recursive: true });
+        await writeFile(
+            join(tmp, 'bunfig.toml'),
+            '[test]\ncoverage = true\ncoverageThreshold = { lines = 0.9, functions = 0.9 }\ncoverageSkipTestFiles = true\n',
+        );
+        await writeFile(join(tmp, 'src', 'index.ts'), 'export function add(a: number, b: number) { return a + b; }\n');
+        await writeFile(
+            join(tmp, 'tests', 'index.test.ts'),
+            "import { describe, expect, it } from 'bun:test';\nimport { add } from '../src/index';\n\ndescribe('gate', () => {\n  it('adds', () => { expect(add(1, 2)).toBe(3); });\n});\n",
+        );
+        const result = await $`bun test`.cwd(tmp).quiet().nothrow();
+        expect(result.exitCode).toBe(0);
+    });
+});

@@ -85,7 +85,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live per-package (e.g. `apps/app/tests/*.test.ts`, `packages/config/tests/*.test.ts`, `packages/utils/tests/*.test.ts`), using `bun:test`.
-- Coverage target is **line >= 90% and function >= 90% in aggregate** (`coverageThreshold` in `bunfig.toml`). Per-file thresholds are not enforced by Bun yet — review per-file coverage at PR time.
+- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies to keep tests deterministic.
 
 ## Architecture decision record (binding)
