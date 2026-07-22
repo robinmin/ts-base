@@ -103,8 +103,9 @@ All four modes proxy `dev`/`build`/`test`/`typecheck` through dependency-aware B
 2. `bun run test` passes; no test skipped, `.skip`'d, or commented out to go green.
 3. For changes touching architecture, template policy, or convergence rules, run `bun run spur-check` when Spur is available.
 4. `git status` shows only intentional changes.
-5. `bun run build` succeeds through Bun workspace filters.
-6. Lib mode only: `bun run smoke:dist` succeeds against the emitted `packages/lib/dist/`.
+5. Template repo: `bun run test:integration` succeeds and exercises generated-mode builds; after setup,
+   `bun run build` succeeds through Bun workspace filters.
+6. Lib mode only after setup: `bun run smoke:dist` succeeds against the emitted `packages/lib/dist/`.
 
 If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--force`, or new `biome-ignore` suppressions added solely to silence the gate.
 

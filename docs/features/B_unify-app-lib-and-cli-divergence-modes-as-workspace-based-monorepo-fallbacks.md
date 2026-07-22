@@ -6,7 +6,7 @@ status: backlog
 priority: P1
 tags: []
 created_at: "2026-07-16T12:55:00.000Z"
-updated_at: "2026-07-16T12:55:00.000Z"
+updated_at: "2026-07-22T23:18:42.300Z"
 ---
 
 # B: Unify app, lib, and CLI divergence modes as workspace-based monorepo fallbacks
@@ -34,15 +34,8 @@ Convert the remaining flat/special-case divergence modes (`app`, `lib`, and `cli
 - Writes to `~/xprojects/ts-libs`.
 
 ## Acceptance Criteria
-
 ```gherkin
 Feature: Unified workspace-based divergence modes
-
-  @core
-  Scenario: App mode promotes to a workspace
-    Given the operator runs `bun run setup --mode=app`
-    When setup completes
-    Then the generated project has `apps/` and `packages/` directories, no flat `src/`, and passes lint, typecheck, test, and build
 
   @core
   Scenario: R1 Workspace scaffold
@@ -63,12 +56,6 @@ Feature: Unified workspace-based divergence modes
     Then apps/app/src/db.example.ts is absent and the project still passes tests
 
   @core
-  Scenario: Lib mode promotes to a workspace
-    Given the operator runs `bun run setup --mode=lib`
-    When setup completes
-    Then the generated project has a single publishable `packages/lib` workspace, no flat `src/`, and passes build, smoke:dist, and tests
-
-  @core
   Scenario: R2 Library build and smoke
     Given a promoted lib-mode project
     When bun run build and bun run smoke:dist run
@@ -81,18 +68,35 @@ Feature: Unified workspace-based divergence modes
     Then all exit 0
 
   @core
-  Scenario: CLI mode uses the unified promotion path
-    Given the operator runs `bun run setup --mode=cli`
-    When setup completes
-    Then the generated project is promoted by the same workspace path as app/lib/mono and passes lint, typecheck, test, and build
-
-  @core
   Scenario: R1 Unified promotion
     Given a fresh ts-base copy
     When setup runs with --mode=cli
     Then the promoted project is produced by the same workspace promotion function as app/lib/mono
-```
 
+  @core
+  Scenario: Default lane runs without network access
+    Given package.json test script sets TS_BASE_TEST_INTEGRATION=0
+    When bun run test executes
+    Then the default suite passes without external network access or bun install subprocesses
+
+  @core
+  Scenario: Integration lane registers all network-dependent cases
+    Given TS_BASE_TEST_INTEGRATION=1
+    When bun run test:integration executes
+    Then every install-capable generated-project case is registered and passes
+
+  @core
+  Scenario: Scaffold install failure is visible, not swallowed
+    Given a scaffold bun install --frozen-lockfile fails
+    When runScaffoldInstall runs with installDependencies=true
+    Then it throws with scaffold path and expected frozen-lockfile state before symlink creation
+
+  @core
+  Scenario: Invalid lane value is fail-closed
+    Given TS_BASE_TEST_INTEGRATION has a value other than 0 or 1
+    When the default or integration test lane initializes
+    Then initialization fails with the accepted-value contract
+```
 ## Tasks
 
 | WBS | Task | Status |
