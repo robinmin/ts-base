@@ -140,8 +140,10 @@ dist
 
 # Turbo cache
 .turbo
+
+## Spur cache
 /.spur/spur.*
 /.spur/context/token-ledger.jsonl
-/.spur/context/.session.json
+/.spur/context/.session*.json
 /.spur/run/
 /docs/dogfood/

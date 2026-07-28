@@ -36,6 +36,7 @@ disable:
   - happy-dom-teardown-via-helper
   - no-leaky-mock-module
   - no-module-scope-import-calls
+  - prefer-accessible-role-for-button-queries
   - no-unmocked-module-eval-side-effects
   # UI / planning / vendor / runtime-path rules apply to the Vue + Cloudflare
   # Workers + task-planning architecture the global preset was authored for.
