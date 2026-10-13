@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { classifyCandidates } from '../../agent-convergence/classify';
-import { createReview } from '../../agent-convergence/review';
+import { classifyCandidates } from '../../../scripts/agent-convergence/classify';
+import { createReview } from '../../../scripts/agent-convergence/review';
 
 describe('review module', () => {
     it('exports createReview', () => {

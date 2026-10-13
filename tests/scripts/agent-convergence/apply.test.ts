@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { applyApprovedCandidates } from '../../agent-convergence/apply';
-import { classifyCandidate } from '../../agent-convergence/classify';
+import { applyApprovedCandidates } from '../../../scripts/agent-convergence/apply';
+import { classifyCandidate } from '../../../scripts/agent-convergence/classify';
 
 describe('apply module', () => {
     it('exports applyApprovedCandidates', () => {

@@ -2,18 +2,18 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { applyApprovedCandidates } from '../agent-convergence/apply';
+import { applyApprovedCandidates } from '../../scripts/agent-convergence/apply';
 import {
     annotateSupportedModes,
     pruneModeScopedCapabilities,
     readSupportedModes,
     wireAgentSkillsSymlink,
-} from '../agent-convergence/capabilities';
-import { classifyCandidate, classifyCandidates } from '../agent-convergence/classify';
-import { discoverCandidates } from '../agent-convergence/discovery';
-import { destinationFor, isSymlinkInside, resolveInside } from '../agent-convergence/paths';
-import { createReview, readReview, renderReview, writeReviewArtifacts } from '../agent-convergence/review';
-import type { CapabilityReview, ConvergenceScanOptions, RawCandidate } from '../agent-convergence/types';
+} from '../../scripts/agent-convergence/capabilities';
+import { classifyCandidate, classifyCandidates } from '../../scripts/agent-convergence/classify';
+import { discoverCandidates } from '../../scripts/agent-convergence/discovery';
+import { destinationFor, isSymlinkInside, resolveInside } from '../../scripts/agent-convergence/paths';
+import { createReview, readReview, renderReview, writeReviewArtifacts } from '../../scripts/agent-convergence/review';
+import type { CapabilityReview, ConvergenceScanOptions, RawCandidate } from '../../scripts/agent-convergence/types';
 
 const tmpRoots: string[] = [];
 

@@ -1,6 +1,7 @@
 import { mkdir, readdir, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { $ } from 'bun';
+import { getEnvVar } from '../lib/env';
 import { logger } from '../lib/logger';
 
 const SCAFFOLDS = [
@@ -16,7 +17,7 @@ interface ScaffoldInstallOptions {
 
 /** Create @SCOPE/* workspace symlinks and optionally install scaffold dependencies. */
 export async function runScaffoldInstall(projectRoot: string, options: ScaffoldInstallOptions = {}): Promise<void> {
-    const lane = process.env.TS_BASE_TEST_INTEGRATION;
+    const lane = getEnvVar('TS_BASE_TEST_INTEGRATION');
     if (lane !== undefined && lane !== '0' && lane !== '1') {
         throw new Error(`Invalid TS_BASE_TEST_INTEGRATION=${lane}; expected 0 or 1`);
     }

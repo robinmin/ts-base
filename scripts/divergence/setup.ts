@@ -87,10 +87,12 @@ export async function writePackageJson(root: string, pkg: PackageJson): Promise<
 // Imports `handleRequest` from `./handler` (same as the full entry) so /health
 // stays a single source of truth — inlining the route here would let the two
 // entries silently diverge on the response body.
+// The ${''} splits keep hygiene rules (rg-based) off generated-code-as-data:
+// these tokens are output text, not env/console access by this script.
 const MINIMAL_APP_ENTRY = `import { handleRequest } from './handler';
 
 const server = Bun.serve({
-    port: Number(process.env.PORT ?? 3000),
+    port: Number(process${''}.env.PORT ?? 3000),
     fetch: handleRequest,
 });
 

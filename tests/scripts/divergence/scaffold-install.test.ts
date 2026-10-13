@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
-import { logger } from '../../lib/logger';
+import { logger } from '../../../scripts/lib/logger';
 
 const _silentWas = logger.silent;
 beforeAll(() => {
@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runScaffoldInstall } from '../../divergence/scaffold-install';
+import { runScaffoldInstall } from '../../../scripts/divergence/scaffold-install';
 
 const tmpRoots: string[] = [];
 
@@ -130,7 +130,10 @@ describe('runScaffoldInstall', () => {
     });
 
     it('uses frozen-lockfile installs for the explicit integration lane', async () => {
-        const source = await readFile(join(import.meta.dir, '../../divergence/scaffold-install.ts'), 'utf-8');
+        const source = await readFile(
+            join(import.meta.dir, '../../../scripts/divergence/scaffold-install.ts'),
+            'utf-8',
+        );
         expect(source.match(/\$`bun install[^`]*`/g)).toEqual(['$`bun install --silent --frozen-lockfile`']);
     });
 });

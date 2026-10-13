@@ -3,7 +3,7 @@
 #
 # no-tests-dir: forbids __tests__/ directories and src/-adjacent tests.
 # require-corresponding-test: info severity — ts-base bundles related tests
-#   (e.g. scripts/tests/agent-convergence.test.ts covers multiple modules)
+#   (e.g. tests/scripts/agent-convergence.test.ts covers multiple modules)
 #   rather than maintaining strict 1:1 src→test correspondence.
 #   Scaffold source is included because after setup one scaffold becomes real src/.
 rules:
@@ -20,8 +20,8 @@ rules:
           - "**/src/**/*.test.tsx"
         requireCorrespondingTest: false
     include:
-      - "scripts/tests/**/*.test.ts"
-      - "scripts/tests/**/*.test.tsx"
+      - "tests/scripts/**/*.test.ts"
+      - "tests/scripts/**/*.test.tsx"
       - "src-app/tests/**/*.test.ts"
       - "src-app/tests/**/*.test.tsx"
       - "src-lib/tests/**/*.test.ts"

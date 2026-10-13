@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { discoverCandidates } from '../../agent-convergence/discovery';
+import { discoverCandidates } from '../../../scripts/agent-convergence/discovery';
 
 describe('discoverCode', () => {
     let tmp: string;

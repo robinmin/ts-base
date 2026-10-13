@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
-import { logger } from '../../lib/logger';
+import { getEnvVar } from '../../../scripts/lib/env';
+import { logger } from '../../../scripts/lib/logger';
 
 const _silentWas = logger.silent;
 beforeAll(() => {
@@ -22,10 +23,10 @@ import {
     validateModes,
     verifyPromotedLib,
     verifyPromotedMonorepo,
-} from '../../divergence/test-setup';
+} from '../../../scripts/divergence/test-setup';
 
 const tmpRoots: string[] = [];
-const integrationLane = process.env.TS_BASE_TEST_INTEGRATION;
+const integrationLane = getEnvVar('TS_BASE_TEST_INTEGRATION');
 if (integrationLane !== undefined && integrationLane !== '0' && integrationLane !== '1') {
     throw new Error(`Invalid TS_BASE_TEST_INTEGRATION=${integrationLane}; expected 0 or 1`);
 }

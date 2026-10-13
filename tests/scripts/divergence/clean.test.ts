@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
-import { logger } from '../../lib/logger';
+import { logger } from '../../../scripts/lib/logger';
 
 const _silentWas = logger.silent;
 beforeAll(() => {
@@ -12,7 +12,7 @@ afterAll(() => {
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runClean } from '../../divergence/clean';
+import { runClean } from '../../../scripts/divergence/clean';
 
 const tmpRoots: string[] = [];
 

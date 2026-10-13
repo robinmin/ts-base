@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
-import { logger } from '../../lib/logger';
+import { logger } from '../../../scripts/lib/logger';
 
 const _silentWas = logger.silent;
 beforeAll(() => {
@@ -32,7 +32,7 @@ import {
     readPackageJson,
     writeLibExtras,
     writePackageJson,
-} from '../../divergence/setup';
+} from '../../../scripts/divergence/setup';
 
 // ============================================================================
 // parseModeArg
@@ -347,7 +347,7 @@ describe('lib release scaffold', () => {
 // runSetupDirect — integration test with minimal scaffold
 // ============================================================================
 
-import { runSetupDirect } from '../../divergence/setup';
+import { runSetupDirect } from '../../../scripts/divergence/setup';
 
 describe('runSetupDirect (app mode)', () => {
     const tmpRoots: string[] = [];
@@ -766,7 +766,7 @@ describe('runSetupDirect (cli mode)', () => {
 // runSetup — CLI entry point with args
 // ============================================================================
 
-import { runSetup } from '../../divergence/setup';
+import { runSetup } from '../../../scripts/divergence/setup';
 
 describe('runSetup (CLI entry)', () => {
     const tmpRoots: string[] = [];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { classifyCandidate } from '../../agent-convergence/classify';
+import { classifyCandidate } from '../../../scripts/agent-convergence/classify';
 
 describe('classify module', () => {
     it('exports classifyCandidate', () => {

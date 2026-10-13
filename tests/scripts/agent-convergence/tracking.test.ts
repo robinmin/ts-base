@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { effectiveCodePortState, mergeCodeTracking } from '../../agent-convergence/tracking';
-import type { ReviewOnlyCodeCandidate } from '../../agent-convergence/types';
+import { effectiveCodePortState, mergeCodeTracking } from '../../../scripts/agent-convergence/tracking';
+import type { ReviewOnlyCodeCandidate } from '../../../scripts/agent-convergence/types';
 
 const candidate: ReviewOnlyCodeCandidate = {
     id: 'code:src:ids.ts',

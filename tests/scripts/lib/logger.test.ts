@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { logger } from '../../lib/logger';
+import { logger } from '../../../scripts/lib/logger';
 
 describe('logger', () => {
     let stdoutCalls: string[];

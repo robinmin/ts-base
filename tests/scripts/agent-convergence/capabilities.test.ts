@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { annotateSupportedModes, wireAgentSkillsSymlink } from '../../agent-convergence/capabilities';
+import { annotateSupportedModes, wireAgentSkillsSymlink } from '../../../scripts/agent-convergence/capabilities';
 
 describe('capabilities module', () => {
     it('exports annotateSupportedModes', () => {
