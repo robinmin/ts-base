@@ -16,8 +16,8 @@ The repo root is a **private workspace root**: it is never published, and proxie
 publishable metadata (`exports`, `types`, `browser`, `sideEffects`, `files`, `peerDependencies`).
 
 - **Entry points:** `packages/lib/src/internal.ts` (runtime-agnostic core), `packages/lib/src/index.ts` (Node/Bun, uses `node:crypto`), `packages/lib/src/browser.ts` (browser, uses Web Crypto). Built with `tsc` to `packages/lib/dist/`, then patched by the Bun dist ESM extension fixer.
-- **Package manager / test runner:** Bun `1.3.14`. No npm/pnpm/yarn.
-- **Lint + format:** Biome `2.4.16`. No ESLint, no Prettier.
+- **Package manager / test runner:** Bun `1.4.3`. No npm/pnpm/yarn.
+- **Lint + format:** Biome `2.5.15`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 - **Release:** release-please + npm + JSR (`.github/workflows/release-please.yml`).

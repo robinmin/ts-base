@@ -9,9 +9,9 @@ The repository has two flows:
 
 ## Stack
 
-- **Bun 1.3.14** — runtime, package manager, and test runner
+- **Bun 1.4.3** — runtime, package manager, and test runner
 - **TypeScript** — ESNext, strict mode
-- **Biome 2.4.16** — linter and formatter
+- **Biome 2.5.15** — linter and formatter
 - **Lefthook** — Git hooks
 - **Cocogitto** — conventional commits
 - **proto** — pinned tool versions via `.prototools`
