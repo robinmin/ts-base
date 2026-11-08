@@ -13,10 +13,11 @@
         "build": "bun run --if-present --filter './apps/*' --filter './packages/*' build",
         "test": "bun run --filter './apps/*' --filter './packages/*' test",
         "test:full": "bun run --filter './apps/*' --filter './packages/*' test:full",
+        "test:coverage": "bun test --coverage",
         "test-pre-check": "spur rule run --preset recommended-pre-check --fail-on warning --verbose",
-        "test-post-check": "spur rule run --preset recommended-post-check --fail-on warning --verbose",
+        "test-post-check": "bun run test:coverage && spur rule run --preset recommended-post-check --fail-on warning --verbose",
         "test-pre-check:full": "spur rule run --preset recommended-pre-check --fail-on warning --verbose",
-        "test-post-check:full": "spur rule run --preset recommended-post-check --fail-on warning --verbose",
+        "test-post-check:full": "bun run test:coverage && spur rule run --preset recommended-post-check --fail-on warning --verbose",
         "spur-check": "bun run lint && bun run test-pre-check && bun run test && bun run test-post-check",
         "spur-check:full": "bun run lint && bun run test-pre-check:full && bun run test:full && bun run test-post-check:full",
         "typecheck": "bun run --filter './apps/*' --filter './packages/*' typecheck",
@@ -27,6 +28,7 @@
         "check:full": "bun run lint && bun run test:full"
     },
     "devDependencies": {
+        "@biomejs/biome": "2.6.6",
         "@types/bun": "1.4.4",
         "typescript": "~7.0.2"
     }
