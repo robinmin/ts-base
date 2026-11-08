@@ -1,4 +1,5 @@
 import { $ } from 'bun';
+import { getEnvVars } from '../lib/env';
 import type { GeneratedProjectAction } from './test-setup';
 
 type AssertNoMatches = (tmp: string, pattern: string, globs: string[], message: string) => Promise<void>;
@@ -15,12 +16,15 @@ export async function executeGeneratedProjectAction(
     assertNoMatches: AssertNoMatches,
     runSetup: RunSetup,
 ): Promise<string | undefined> {
+    // The generated copy ships the template's `.prototools`; proto drops its plugins (biome, cog,
+    // lefthook) until that config is trusted, and `prepare`/git hooks call them.
+    const sh = $.env({ ...getEnvVars(), PROTO_TRUSTED_PATHS: projectRoot });
     switch (action.kind) {
         case 'sync':
             await $`rsync -a --exclude node_modules --exclude .git --exclude .coverage --exclude dist ${action.projectRoot}/ ${projectRoot}/`.quiet();
             return;
         case 'git-init':
-            await $`git init -q`.cwd(projectRoot).quiet();
+            await sh`git init -q`.cwd(projectRoot).quiet();
             return;
         case 'setup': {
             const code = await runSetup(action.mode, { noDb: false, noConfig: false }, projectRoot);
@@ -44,30 +48,30 @@ export async function executeGeneratedProjectAction(
             );
             return;
         case 'install':
-            await $`bun install --frozen-lockfile`.cwd(projectRoot).quiet();
+            await sh`bun install --frozen-lockfile`.cwd(projectRoot).quiet();
             return;
         case 'format':
-            await $`bun run format`.cwd(projectRoot).quiet();
+            await sh`bun run format`.cwd(projectRoot).quiet();
             return;
         case 'snapshot':
-            await $`git add -A`.cwd(projectRoot).quiet();
-            await $`git -c user.name=ts-base -c user.email=ts-base@example.invalid commit -q -m "chore: snapshot generated baseline"`
+            await sh`git add -A`.cwd(projectRoot).quiet();
+            await sh`git -c user.name=ts-base -c user.email=ts-base@example.invalid commit -q -m "chore: snapshot generated baseline"`
                 .cwd(projectRoot)
                 .quiet();
             return;
         case 'lint':
-            await $`bun run lint`.cwd(projectRoot).quiet();
+            await sh`bun run lint`.cwd(projectRoot).quiet();
             return;
         case 'typecheck':
-            await $`bun run typecheck`.cwd(projectRoot).quiet();
+            await sh`bun run typecheck`.cwd(projectRoot).quiet();
             return;
         case 'test':
-            await $`bun run test`.cwd(projectRoot).quiet();
+            await sh`bun run test`.cwd(projectRoot).quiet();
             return;
         case 'build':
-            await $`bun run build`.cwd(projectRoot).quiet();
+            await sh`bun run build`.cwd(projectRoot).quiet();
             return;
         case 'git-status':
-            return (await $`git status --porcelain`.cwd(projectRoot).quiet()).text();
+            return (await sh`git status --porcelain`.cwd(projectRoot).quiet()).text();
     }
 }
