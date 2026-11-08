@@ -70,7 +70,7 @@ Update these files when changing project direction, workflow contracts, or archi
 - **Runtime / package manager / test runner:** Bun `1.4.4`. No npm/pnpm/yarn. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
 - **Language / compiler:** TypeScript `~7.0.2`, strict mode.
 - **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
-- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install. Custom Biome/cog plugins live in `.moon/plugins/`.
+- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install. Custom Biome/cog plugins live in `.moon/plugins/`.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 
 Never introduce a new runtime, package manager, linter, or formatter without explicit approval.

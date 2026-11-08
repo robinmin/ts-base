@@ -25,7 +25,6 @@ PROJECT_NAME=sample-project
 bunx degit robinmin/ts-base $PROJECT_NAME
 cd $PROJECT_NAME
 git init
-spur self init --name $PROJECT_NAME
 
 # Optional: edit package.json "name" first for app/cli/mono workspace scope.
 # bun run setup
@@ -34,12 +33,18 @@ spur self init --name $PROJECT_NAME
 # bun run setup --mode=cli
 bun run setup --mode=mono
 
+# proto ignores the pinned plugins (biome, cog, lefthook) until the config is trusted.
+proto trust .prototools
 proto use
 bun install
+bun run format   # scope rewriting changes import order; normalize it before the first check
 bun run check
 ```
 
-After setup, the selected mode is promoted and unused scaffolds are deleted. Setup also prunes imported capabilities whose `supported-modes` annotation excludes the chosen mode and re-wires the `.agents/skills` adaptor symlink.
+After setup, the selected mode is promoted and unused scaffolds are deleted. Setup also prunes
+imported capabilities whose `supported-modes` annotation excludes the chosen mode, re-wires the
+`.agents/skills` adaptor symlink, and retargets `.spur/config.yaml` at the new project name — the
+clone already ships the Spur scaffold, so `spur self init` is not part of the flow.
 
 ## Project Modes
 
@@ -144,7 +149,7 @@ bun run spur-check   # lint + Spur pre-check + tests + Spur post-check
 bun run check:full   # lint + tests (with snapshots)
 ```
 
-Spur rules are customized under `.spur/rules/` for ts-base's multi-scaffold layout; presets explicitly disable inherited rules that target other architectures. Runtime behavior rules (DB boundaries, TSDoc, output seams, test correspondence) cover all five source locations — `scripts/`, `src-app/`, `src-lib/`, `src-cli/`, and `src-monorepo/` — so the checks remain effective after a single mode is promoted.
+Spur rules are customized under `.spur/rules/` for ts-base's multi-scaffold layout; presets explicitly disable inherited rules that target other architectures. Runtime behavior rules (DB boundaries, TSDoc, output seams, test correspondence) cover all five source locations — `scripts/`, `src-app/`, `src-lib/`, `src-cli/`, and `src-monorepo/` — so the checks remain effective after a single mode is promoted. Setup retargets the two layout-bound pieces at the chosen mode: `.spur/config.yaml`'s `name` and the coverage-gate `include` globs; promoted workspace projects also gain `test:coverage`, the single root coverage run that writes the `.coverage/lcov.info` the gate reads.
 
 Spur internals must not leak into generated end-user projects unless setup exposes an explicit option.
 
@@ -179,7 +184,7 @@ scripts/
   fix-dist-esm-extensions.ts  Patch emitted dist/*.js for Node-compatible ESM (lib mode)
   smoke-dist-imports.ts       Verify built library imports resolve (lib mode)
 tests/
-  scripts/ -> ../scripts/tests   Symlink to satisfy Spur's require-corresponding-test convention
+  scripts/                    Mirrors scripts/ for Spur's corresponding-test convention
 src-app/                      Application workspace scaffold
 src-lib/                      Library workspace scaffold
 src-cli/                      CLI workspace scaffold
@@ -188,7 +193,7 @@ src-monorepo/                 Monorepo scaffold
 
 ## Testing
 
-Test files use `bun:test`. The `tests/scripts → ../scripts/tests` symlink satisfies Spur's `require-corresponding-test` path convention — source files at `scripts/divergence/<name>.ts` have corresponding tests at `tests/scripts/divergence/<name>.test.ts`.
+Test files use `bun:test`. `tests/scripts/` mirrors `scripts/` and satisfies Spur's `require-corresponding-test` path convention — source files at `scripts/divergence/<name>.ts` have corresponding tests at `tests/scripts/divergence/<name>.test.ts`.
 
 Coverage target is line ≥ 90% and function ≥ 90% per file; aggregate coverage is reported too. Tests that exercise output-producing code paths mute the logger via `logger.silent = true` to keep the terminal clean during test runs.
 

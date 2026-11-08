@@ -19,7 +19,7 @@ publishable metadata (`exports`, `types`, `browser`, `sideEffects`, `files`, `pe
 - **Package manager / test runner:** Bun `1.4.4`. No npm/pnpm/yarn.
 - **Language / compiler:** TypeScript `~7.0.2`, strict mode.
 - **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
-- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install.
+- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 - **Release:** release-please + npm + JSR (`.github/workflows/release-please.yml`).
 
@@ -78,7 +78,8 @@ bun run lint       # biome check + tsc --noEmit  (the gate)
 bun run typecheck  # tsc --noEmit only
 bun run format     # biome check --write          (autofix)
 bun run autofix    # format then type-check
-bun run test       # bun test with coverage
+bun run test       # test every workspace
+bun run test:coverage  # one root run writing .coverage/lcov.info for the Spur coverage gate
 bun run build      # tsc emit to dist/ + Bun ESM extension fixer
 bun run smoke:dist # import built Node/browser entries
 ```
@@ -96,7 +97,9 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code they cover (`packages/lib/tests/*.test.ts`), using `bun:test`.
-- Coverage requires **line >= 90% and function >= 90%**; `packages/lib/bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them.
+- `bun run test:coverage` runs the suite once from the root and writes the single `.coverage/lcov.info`
+  the Spur coverage gate reads; `bun run test-post-check` runs it automatically.
+- Coverage requires **line >= 90% and function >= 90%**; `packages/lib/bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them, and ignores `../**` so a workspace dependency's uncovered code cannot fail the lib gate.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies (e.g. the RNG in `getRandomId`) to keep tests deterministic.
 
 ## Architecture decision record (binding)

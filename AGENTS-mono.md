@@ -26,7 +26,7 @@ Workspaces reference each other by the project scope (`@<scope>/*`), set during 
 - **Language / compiler:** TypeScript `~7.0.2`, strict mode.
 - **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
 - **Build orchestration:** dependency-aware Bun `--filter` workspace commands.
-- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install.
+- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 
 Never introduce a new runtime, package manager, linter, or formatter.
@@ -85,6 +85,7 @@ bun run lint       # biome check + Bun workspace typecheck  (the gate)
 bun run format     # biome check --write                (autofix)
 bun run autofix    # format then workspace typecheck
 bun run test       # test all workspaces
+bun run test:coverage  # one root run writing .coverage/lcov.info for the Spur coverage gate
 bun run build      # build server, web, and cli workspaces
 bun run dev        # run available app dev scripts
 ```
@@ -105,7 +106,9 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts`), using `bun:test`.
-- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them.
+- `bun run test:coverage` runs the suite once from the root and writes the single `.coverage/lcov.info`
+  the Spur coverage gate reads; `bun run test-post-check` runs it automatically.
+- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them, and ignores `../**` so a workspace dependency's uncovered code cannot fail the depending package's gate.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation.
 - Server in-memory stores must expose a test-only reset (e.g. `_resetPlanets()`) and reset in `beforeEach` — never rely on test-file ordering.
 

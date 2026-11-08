@@ -20,7 +20,7 @@ Workspaces reference each other by the project scope (`@<scope>/*`), set during 
 - **Runtime / package manager / test runner:** Bun `1.4.4`. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
 - **Language / compiler:** TypeScript `~7.0.2`, strict mode.
 - **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
-- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install.
+- **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 
 Never introduce a new runtime, package manager, linter, or formatter.
@@ -79,6 +79,7 @@ bun run lint       # biome check + workspace typecheck  (the gate)
 bun run format     # biome check --write                (autofix)
 bun run autofix    # format then typecheck
 bun run test       # workspace-aware test (--filter, all workspaces)
+bun run test:coverage  # one root run writing .coverage/lcov.info for the Spur coverage gate
 bun run build      # workspace-aware build (--filter, all workspaces with a build script)
 bun run dev        # workspace-aware dev (--filter, runs the CLI)
 ```
@@ -97,7 +98,9 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts`), using `bun:test`.
-- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them.
+- `bun run test:coverage` runs the suite once from the root and writes the single `.coverage/lcov.info`
+  the Spur coverage gate reads; `bun run test-post-check` runs it automatically.
+- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them, and ignores `../**` so a workspace dependency's uncovered code cannot fail the depending package's gate.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation.
 - For CLI stdout assertions, spy on `process.stdout.write` (the CLI uses it directly so output is testable without log-format coupling).
 
