@@ -10,23 +10,23 @@ name: Biome
 type: cli
 
 resolve:
-  git-url: https://github.com/biomejs/biome
-  version-pattern: "^@biomejs/biome@((?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)(?<pre>-[^+]+)?)"
+    git-url: https://github.com/biomejs/biome
+    version-pattern: "^@biomejs/biome@((?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)(?<pre>-[^+]+)?)"
 
 platform:
-  linux:
-    download-file: biome-linux-{arch}{libc}
-  macos:
-    download-file: biome-darwin-{arch}
-  windows:
-    download-file: biome-win32-{arch}.exe
+    linux:
+        download-file: biome-linux-{arch}{libc}
+    macos:
+        download-file: biome-darwin-{arch}
+    windows:
+        download-file: biome-win32-{arch}.exe
 
 install:
-  download-url: "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/{download_file}"
-  unpack: false
-  arch:
-    aarch64: arm64
-    x86_64: x64
-  libc:
-    gnu: ""
-    musl: "-musl"
+    download-url: "https://github.com/biomejs/biome/releases/download/@biomejs/biome@{version}/{download_file}"
+    unpack: false
+    arch:
+        aarch64: arm64
+        x86_64: x64
+    libc:
+        gnu: ""
+        musl: "-musl"
