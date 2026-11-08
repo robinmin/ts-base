@@ -9,28 +9,30 @@ The repository has two flows:
 
 ## Stack
 
-- **Bun 1.4.3** — runtime, package manager, and test runner
-- **TypeScript** — ESNext, strict mode
-- **Biome 2.5.15** — linter and formatter
+- **Bun 1.4.4** — runtime, package manager, and test runner
+- **TypeScript 7.0.2** — ESNext, strict mode
+- **Biome 2.6.6** — linter and formatter
 - **Lefthook** — Git hooks
 - **Cocogitto** — conventional commits
 - **proto** — pinned tool versions via `.prototools`
-- **Spur** — project quality harness with 23 rules across architecture, security, and correctness dimensions
+- **Spur** — project quality harness with 25 pre-check and 2 post-check rules
 
 ## Quick Start
 
 ```bash
 # Scaffold from the template
-PROJECT_NAME=my-project
+PROJECT_NAME=sample-project
 bunx degit robinmin/ts-base $PROJECT_NAME
 cd $PROJECT_NAME
+git init
+spur self init --name $PROJECT_NAME
 
 # Optional: edit package.json "name" first for app/cli/mono workspace scope.
-bun run setup
+# bun run setup
 # bun run setup --mode=app
 # bun run setup --mode=lib
 # bun run setup --mode=cli
-# bun run setup --mode=mono
+bun run setup --mode=mono
 
 proto use
 bun install
@@ -43,12 +45,12 @@ After setup, the selected mode is promoted and unused scaffolds are deleted. Set
 
 Before setup the template ships four modes side by side:
 
-| Mode   | Source             | Result                                                              |
-| ------ | ------------------ | ------------------------------------------------------------------- |
-| `app`  | `src-app/`         | Bun workspace with `apps/app` and shared `packages/{config,utils}`  |
-| `lib`  | `src-lib/`         | Bun workspace with one publishable package `packages/lib`           |
-| `cli`  | `src-cli/`         | Bun workspace with `apps/cli` and shared `packages/{config,utils}`  |
-| `mono` | `src-monorepo/`    | Bun workspaces with `apps/{server,web,cli}` and shared `packages/{api,config,db,utils}` |
+| Mode   | Source          | Result                                                                                  |
+| ------ | --------------- | --------------------------------------------------------------------------------------- |
+| `app`  | `src-app/`      | Bun workspace with `apps/app` and shared `packages/{config,utils}`                      |
+| `lib`  | `src-lib/`      | Bun workspace with one publishable package `packages/lib`                               |
+| `cli`  | `src-cli/`      | Bun workspace with `apps/cli` and shared `packages/{config,utils}`                      |
+| `mono` | `src-monorepo/` | Bun workspaces with `apps/{server,web,cli}` and shared `packages/{api,config,db,utils}` |
 
 Mode-specific contracts live in `AGENTS-<mode>.md` and `docs/00_ADR-<mode>.md` before setup. Setup swaps the selected files into `AGENTS.md` and `docs/00_ADR.md`.
 
@@ -72,12 +74,12 @@ bun run scripts/ts-base.ts converge apply --review <review.json> --approve <id[,
 
 The `package.json` scripts are shortcuts to these subcommands:
 
-| Script | Maps to |
-| ------ | ------- |
-| `bun run setup` | `bun run scripts/ts-base.ts setup` |
-| `bun run clean` | `bun run scripts/ts-base.ts clean` |
-| `bun run test:setup` | `bun run scripts/ts-base.ts test-setup` |
-| `pretest` | `bun run scripts/ts-base.ts ensure-scaffold-installs` |
+| Script               | Maps to                                               |
+| -------------------- | ----------------------------------------------------- |
+| `bun run setup`      | `bun run scripts/ts-base.ts setup`                    |
+| `bun run clean`      | `bun run scripts/ts-base.ts clean`                    |
+| `bun run test:setup` | `bun run scripts/ts-base.ts test-setup`               |
+| `pretest`            | `bun run scripts/ts-base.ts ensure-scaffold-installs` |
 
 ### Divergence subcommands
 
@@ -114,14 +116,14 @@ bun run scripts/ts-base.ts converge apply --review docs/reviews/<review-id>.json
 
 Candidate classes:
 
-| Class               | Meaning                                                                                 |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `generic`           | Reusable capability that can be imported into this template                             |
-| `mode-specific`     | Reusable only for selected modes; annotated with `supported-modes` on write             |
-| `ts-libs-candidate` | Reusable implementation code that belongs in `~/xprojects/ts-libs`, not this repo       |
-| `project-specific`  | Source-project material blocked by default (org names, cloud targets, absolute paths)   |
-| `sensitive`         | Secrets, credentials, endpoints — hard-blocked, never imported                          |
-| `unknown`           | Needs human review before any action; includes outside-root mutation commands           |
+| Class               | Meaning                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------- |
+| `generic`           | Reusable capability that can be imported into this template                           |
+| `mode-specific`     | Reusable only for selected modes; annotated with `supported-modes` on write           |
+| `ts-libs-candidate` | Reusable implementation code that belongs in `~/xprojects/ts-libs`, not this repo     |
+| `project-specific`  | Source-project material blocked by default (org names, cloud targets, absolute paths) |
+| `sensitive`         | Secrets, credentials, endpoints — hard-blocked, never imported                        |
+| `unknown`           | Needs human review before any action; includes outside-root mutation commands         |
 
 ## Agent Capability Model
 
@@ -134,7 +136,7 @@ Candidate classes:
 
 ## Spur
 
-Spur is the quality harness used across Robin's projects. The `recommended-pre-check` preset runs 21 rules across 6 categories (TypeScript, structure, boundary, surface, output-boundaries, DAO). The `recommended-post-check` preset runs 2 additional rules (coverage-gate, TSDoc-exports).
+Spur is the quality harness used across Robin's projects. The `recommended-pre-check` preset resolves 25 rules across TypeScript, structure, boundary, and strict categories. The `recommended-post-check` preset resolves 2 additional rules (coverage-gate, TSDoc-exports).
 
 ```bash
 bun run check        # lint + tests
@@ -142,7 +144,7 @@ bun run spur-check   # lint + Spur pre-check + tests + Spur post-check
 bun run check:full   # lint + tests (with snapshots)
 ```
 
-All Spur rules are project-local (under `.spur/rules/`) and adapted to ts-base's multi-scaffold layout. Rules that govern runtime behavior (DB boundaries, TSDoc, output seams, test correspondence) cover all five source locations — `scripts/`, `src-app/`, `src-lib/`, `src-cli/`, and `src-monorepo/` — so the checks remain effective after a single mode is promoted.
+Spur rules are customized under `.spur/rules/` for ts-base's multi-scaffold layout; presets explicitly disable inherited rules that target other architectures. Runtime behavior rules (DB boundaries, TSDoc, output seams, test correspondence) cover all five source locations — `scripts/`, `src-app/`, `src-lib/`, `src-cli/`, and `src-monorepo/` — so the checks remain effective after a single mode is promoted.
 
 Spur internals must not leak into generated end-user projects unless setup exposes an explicit option.
 
@@ -188,23 +190,23 @@ src-monorepo/                 Monorepo scaffold
 
 Test files use `bun:test`. The `tests/scripts → ../scripts/tests` symlink satisfies Spur's `require-corresponding-test` path convention — source files at `scripts/divergence/<name>.ts` have corresponding tests at `tests/scripts/divergence/<name>.test.ts`.
 
-Coverage target is line ≥ 90% and function ≥ 90% in aggregate. Tests that exercise output-producing code paths mute the logger via `logger.silent = true` to keep the terminal clean during test runs.
+Coverage target is line ≥ 90% and function ≥ 90% per file; aggregate coverage is reported too. Tests that exercise output-producing code paths mute the logger via `logger.silent = true` to keep the terminal clean during test runs.
 
 ## Commands
 
-| Command | Description |
-| ------- | ----------- |
-| `bun run setup`       | Choose and promote app/lib/cli/mono mode |
-| `bun run clean`       | Remove generated caches from template scaffolds |
-| `bun run test:setup`  | Smoke-test setup across all four modes |
-| `bun run lint`        | Biome check (errors + warnings) + TypeScript typecheck |
-| `bun run typecheck`   | TypeScript typecheck only |
-| `bun run format`      | Biome autofix |
-| `bun run autofix`     | Format then typecheck |
-| `bun run test`        | Bun tests with coverage (165 tests across 51 files) |
-| `bun run test:full`   | Tests with snapshot updates |
-| `bun run check`       | Lint + tests |
-| `bun run spur-check`  | Full quality gate: lint + Spur pre-check + tests + Spur post-check |
+| Command              | Description                                                        |
+| -------------------- | ------------------------------------------------------------------ |
+| `bun run setup`      | Choose and promote app/lib/cli/mono mode                           |
+| `bun run clean`      | Remove generated caches from template scaffolds                    |
+| `bun run test:setup` | Smoke-test setup across all four modes                             |
+| `bun run lint`       | Biome check (errors + warnings) + TypeScript typecheck             |
+| `bun run typecheck`  | TypeScript typecheck only                                          |
+| `bun run format`     | Biome autofix                                                      |
+| `bun run autofix`    | Format then typecheck                                              |
+| `bun run test`       | Bun tests with coverage                                            |
+| `bun run test:full`  | Tests with snapshot updates                                        |
+| `bun run check`      | Lint + tests                                                       |
+| `bun run spur-check` | Full quality gate: lint + Spur pre-check + tests + Spur post-check |
 
 ## Verification Gate
 
