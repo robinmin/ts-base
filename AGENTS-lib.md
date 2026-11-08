@@ -80,6 +80,9 @@ bun run format     # biome check --write          (autofix)
 bun run autofix    # format then type-check
 bun run test       # test every workspace
 bun run test:coverage  # one root run writing .coverage/lcov.info for the Spur coverage gate
+bun run test:full  # root run with snapshot updates (text reporter)
+bun run spur-check # quiet gate: dots + rule summary (--no-logo)
+bun run spur-check:full  # verbose gate: logo + per-rule progress
 bun run build      # tsc emit to dist/ + Bun ESM extension fixer
 bun run smoke:dist # import built Node/browser entries
 ```

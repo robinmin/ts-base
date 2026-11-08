@@ -80,6 +80,9 @@ bun run format     # biome check --write                (autofix)
 bun run autofix    # format then typecheck
 bun run test       # workspace-aware test (--filter, all workspaces)
 bun run test:coverage  # one root run writing .coverage/lcov.info for the Spur coverage gate
+bun run test:full  # root run with snapshot updates (text reporter)
+bun run spur-check # quiet gate: dots + rule summary (--no-logo)
+bun run spur-check:full  # verbose gate: logo + per-rule progress
 bun run build      # workspace-aware build (--filter, all workspaces with a build script)
 bun run dev        # workspace-aware dev (--filter, runs the CLI)
 ```

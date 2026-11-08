@@ -27,8 +27,11 @@ Everything below is written into the generated project by `bun run setup` and is
 
 | Surface | Contract |
 |---|---|
-| Root `test` | `bun run --filter` across the promoted workspaces; each run writes coverage into its own workspace. |
-| Root `test:coverage` | One root `bun test --coverage` run writing `.coverage/lcov.info` — the single tracefile the `coverage-gate` Spur rule reads. `test-post-check` and `test-post-check:full` run it first. |
+| Root `test` | `bun run --filter` across the promoted workspaces; each run writes coverage into its own workspace and already uses `--reporter=dots`. |
+| Root `test:coverage` | One root `bun test --coverage --reporter=dots` run writing `.coverage/lcov.info` — the single tracefile the `coverage-gate` Spur rule reads. |
+| Root `test:full` | One root `bun test --update-snapshots --coverage` run: text reporter, snapshot updates, and the same root lcov. |
+| Gate verbosity | `test-pre-check` / `test-post-check` pass `--no-logo` and no `--verbose`, so `bun run spur-check` prints dots plus a one-line rule summary; the `:full` pair passes `--verbose` (logo + per-rule streaming). |
+| Coverage ordering | `test-post-check` runs `test:coverage` first because the non-full chain only produced per-workspace lcov; `test-post-check:full` does not, because `spur-check:full` already ran `test:full`. |
 | Workspace `bunfig.toml` | `coverageThreshold` stays per workspace, and `coveragePathIgnorePatterns = ["../**"]` keeps a workspace dependency's uncovered code from failing the depending workspace's gate. |
 | `.spur/config.yaml` `name` | Rewritten from the template name to the promoted package name. |
 | `.spur/rules/quality/coverage-gate.yaml` `include` | Rewritten per mode: `apps/**/src/**` + `packages/**/src/**` (app/cli/mono) or `packages/**/src/**` (lib); the template's `scripts/**` + per-scaffold globs match nothing once promoted. |
