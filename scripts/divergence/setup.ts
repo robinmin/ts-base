@@ -216,6 +216,39 @@ const SRC_DIRS: Record<Mode, string> = {
     mono: 'src-monorepo',
 };
 
+/** Coverage-gate includes per promoted layout (see `.spur/rules/quality/coverage-gate.yaml`). */
+const COVERAGE_INCLUDES: Record<Mode, string[]> = {
+    app: ['apps/**/src/**', 'packages/**/src/**'],
+    cli: ['apps/**/src/**', 'packages/**/src/**'],
+    mono: ['apps/**/src/**', 'packages/**/src/**'],
+    lib: ['packages/**/src/**'],
+};
+
+/** The shipped `.spur/config.yaml` names the template; retarget it at the generated project so
+ * `spur` reports the right project without `spur self init --force` (which would overwrite the
+ * rules ts-base adapts for its multi-scaffold layout). */
+async function retargetSpurConfigName(root: string, name: string): Promise<void> {
+    const path = `${root}/.spur/config.yaml`;
+    if (!(await Bun.file(path).exists())) {
+        return;
+    }
+    const text = await Bun.file(path).text();
+    await Bun.write(path, text.replace(/^name:.*$/m, `name: ${name}`));
+}
+
+/** Retarget the coverage gate at the promoted layout — the template's per-scaffold include globs
+ * (`scripts` plus `src-<mode>`) match nothing once a scaffold is promoted, so the post-check would
+ * silently gate nothing. */
+async function retargetCoverageIncludes(root: string, mode: Mode): Promise<void> {
+    const path = `${root}/.spur/rules/quality/coverage-gate.yaml`;
+    if (!(await Bun.file(path).exists())) {
+        return;
+    }
+    const text = await Bun.file(path).text();
+    const includes = COVERAGE_INCLUDES[mode].map((glob) => `                  - "${glob}"`).join('\n');
+    await Bun.write(path, text.replace(/^([ \t]+include:\n)(?:[ \t]+- .*\n)+/m, `$1${includes}\n`));
+}
+
 async function setupWorkspace(root: string, mode: Mode, scope: string, flags?: CleanupFlags): Promise<void> {
     const srcRoot = `${root}/${SRC_DIRS[mode]}`;
 
@@ -231,6 +264,8 @@ async function setupWorkspace(root: string, mode: Mode, scope: string, flags?: C
     const wsPkg = (await Bun.file(`${srcRoot}/package.json`).json()) as PackageJson;
     wsPkg.name = flatPkg.name ?? 'app';
     await writePackageJson(root, wsPkg);
+    await retargetSpurConfigName(root, wsPkg.name);
+    await retargetCoverageIncludes(root, mode);
 
     // `flatPkg` still holds the pre-promotion version (it was read before the workspace root
     // package.json replaced it), and srcRoot still holds the release configs it is read for.
@@ -327,8 +362,8 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
         await $`mv ${agentsSrc} ${projectRoot}/AGENTS.md`.quiet();
     }
     await repairAgentSymlinks(projectRoot);
-    // Drop ts-base-internal tests/scripts symlink (degit-broken, unused in generated projects).
-    await rm(`${projectRoot}/tests/scripts`, { force: true });
+    // Drop ts-base-internal tests/scripts (a real directory in the clone, degit-broken symlink otherwise).
+    await rm(`${projectRoot}/tests/scripts`, { recursive: true, force: true });
 
     // Swap ADR: keep chosen mode's, drop rest.
     for (const m of ['app', 'lib', 'cli', 'mono']) {
@@ -371,8 +406,7 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
     }
 
     logger.info(`\nDone. ${mode} mode is wired up.`);
-    logger.info('Then remove the `setup` script entry from package.json.');
-    logger.info('Next: proto use && git init && bun install && bun run test');
+    logger.info('Next: proto trust .prototools && proto use && git init && bun install && bun run check');
     return 0;
 }
 
@@ -399,7 +433,7 @@ export async function runSetupDirect(mode: Mode, flags: CleanupFlags, projectRoo
         await $`mv ${agentsSrc} ${projectRoot}/AGENTS.md`.quiet();
     }
     await repairAgentSymlinks(projectRoot);
-    await rm(`${projectRoot}/tests/scripts`, { force: true });
+    await rm(`${projectRoot}/tests/scripts`, { recursive: true, force: true });
 
     for (const m of ['app', 'lib', 'cli', 'mono']) {
         if (m === mode) continue;

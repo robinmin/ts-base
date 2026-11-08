@@ -701,6 +701,31 @@ describe('runSetupDirect (cli mode)', () => {
         await writeFile(join(root, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
     }
 
+    it('retargets the shipped Spur config at the promoted project name', async () => {
+        const root = await tempDir();
+        await scaffoldCli(root);
+        await mkdir(join(root, '.spur'), { recursive: true });
+        await writeFile(join(root, '.spur', 'config.yaml'), 'version: "1.2"\nname: ts-base\n');
+        await mkdir(join(root, '.spur', 'rules', 'quality'), { recursive: true });
+        await writeFile(
+            join(root, '.spur', 'rules', 'quality', 'coverage-gate.yaml'),
+            'rules:\n    - id: coverage-gate\n      evaluator:\n          config:\n              include:\n                  - "scripts/**"\n                  - "src-*/**/src/**"\n',
+        );
+
+        const code = await runSetupDirect('cli', { noDb: false, noConfig: false }, root);
+        expect(code).toBe(0);
+
+        const config = await Bun.file(join(root, '.spur', 'config.yaml')).text();
+        expect(config).toContain('name: @test/cli');
+        expect(config).not.toContain('ts-base');
+
+        // Coverage gate must watch the promoted layout, not the deleted scaffolds.
+        const coverageRule = await Bun.file(join(root, '.spur', 'rules', 'quality', 'coverage-gate.yaml')).text();
+        expect(coverageRule).toContain('"apps/**/src/**"');
+        expect(coverageRule).toContain('"packages/**/src/**"');
+        expect(coverageRule).not.toContain('src-*/**/src/**');
+    });
+
     it('runs cli-mode setup end to end', async () => {
         const root = await tempDir();
         await scaffoldCli(root);
@@ -743,9 +768,9 @@ describe('runSetupDirect (cli mode)', () => {
         await symlink('/nonexistent/degit/cache/AGENTS.md', join(root, 'CLAUDE.md'));
         await symlink('/nonexistent/degit/cache/AGENTS.md', join(root, 'GEMINI.md'));
 
-        // Fixture: tests/scripts symlink (ts-base internal convenience)
-        await mkdir(join(root, 'tests'), { recursive: true });
-        await symlink(join('..', 'scripts', 'tests'), join(root, 'tests', 'scripts'));
+        // Fixture: tests/scripts as the real directory a git clone produces (not a symlink)
+        await mkdir(join(root, 'tests', 'scripts'), { recursive: true });
+        await writeFile(join(root, 'tests', 'scripts', 'placeholder.ts'), '// ts-base internal\n');
 
         const code = await runSetupDirect('cli', { noDb: false, noConfig: false }, root);
         expect(code).toBe(0);
@@ -763,8 +788,8 @@ describe('runSetupDirect (cli mode)', () => {
         const claudeTarget = await readFile(join(root, 'CLAUDE.md'), 'utf-8');
         expect(claudeTarget).toContain('AGENTS cli');
 
-        // tests/scripts symlink removed
-        expect(await Bun.file(join(root, 'tests', 'scripts')).exists()).toBe(false);
+        // tests/scripts directory removed
+        expect(await Bun.file(join(root, 'tests', 'scripts', 'placeholder.ts')).exists()).toBe(false);
     });
 });
 
