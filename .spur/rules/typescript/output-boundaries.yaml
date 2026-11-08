@@ -1,36 +1,27 @@
-# Output boundary rules — terminal writes go through the output seam
-# (CLI entrypoint output utilities), never raw console/stdout.
-# Adapted from ts-libs/.spur/rules/typescript/no-raw-output.yaml, re-scoped to
-# ts-base's multi-scaffold layout.
-#
-# Severity: info — ts-base IS a CLI tool + template workbench, so console
-# output and stdout writes are inherent to its purpose. These rules serve as
-# code-review guidance rather than hard gates. Bump to warning/error once a
-# project-wide output seam is established.
+$schema: "@gobing-ai/spur/schemas/rule-file.schema.json"
+# Terminal writes go through the scaffold logger or scripts/lib/logger.ts.
 include:
-  - "scripts/**/*.ts"
-  - "src-app/src/**/*.ts"
-  - "src-lib/src/**/*.ts"
-  - "src-cli/**/src/**/*.ts"
-  - "src-monorepo/**/src/**/*.ts"
+    - "scripts/**/*.{ts,tsx}"
+    - "src-*/**/src/**/*.{ts,tsx}"
 exclude:
-  - "**/node_modules/**"
-  - "**/dist/**"
-  - "**/tests/**"
-
+    - "**/node_modules/**"
+    - "**/dist/**"
+    - "**/tests/**"
+    # ADR-app deliberately keeps console.* at the executable edge for now.
+    - "src-app/apps/app/src/index.ts"
 rules:
-  - id: no-console-output
-    description: "Prefer a structured output utility over direct console output."
-    severity: error
-    evaluator:
-      type: rg
-      config:
-        pattern: "console\\.(log|error|warn|info|debug|dir|time|trace)"
+    - id: no-console-output
+      description: "Prefer the project logger over direct console output."
+      severity: error
+      evaluator:
+          type: rg
+          config:
+              pattern: "console\\.(log|error|warn|info|debug|dir|time|trace)"
 
-  - id: no-raw-stdout-stderr
-    description: "Prefer a structured output utility over process.stdout/stderr.write directly."
-    severity: error
-    evaluator:
-      type: rg
-      config:
-        pattern: "process\\.(stdout|stderr)\\.write"
+    - id: no-raw-stdout-stderr
+      description: "Prefer the project logger over process.stdout/stderr.write directly."
+      severity: error
+      evaluator:
+          type: rg
+          config:
+              pattern: "process\\.(stdout|stderr)\\.write"

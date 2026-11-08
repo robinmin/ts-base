@@ -1,57 +1,39 @@
-# Test-location rules — local override for ts-base's multi-scaffold layout.
-# Shadows the global structure/test-location.yaml.
-#
-# no-tests-dir: forbids __tests__/ directories and src/-adjacent tests.
-# require-corresponding-test: info severity — ts-base bundles related tests
-#   (e.g. tests/scripts/agent-convergence.test.ts covers multiple modules)
-#   rather than maintaining strict 1:1 src→test correspondence.
-#   Scaffold source is included because after setup one scaffold becomes real src/.
+$schema: "@gobing-ai/spur/schemas/rule-file.schema.json"
+# Tests live in workspace tests/ directories. One-to-one test correspondence is
+# advisory because some end-to-end suites intentionally cover several modules.
 rules:
-  - id: no-tests-dir
-    description: "Tests must live in tests/ directories at the same level as src/, not in __tests__."
-    severity: error
-    evaluator:
-      type: test-location
-      config:
-        expected: "**/*.test.*"
-        forbid:
-          - "**/__tests__/**"
-          - "**/src/**/*.test.ts"
-          - "**/src/**/*.test.tsx"
-        requireCorrespondingTest: false
-    include:
-      - "tests/scripts/**/*.test.ts"
-      - "tests/scripts/**/*.test.tsx"
-      - "src-app/tests/**/*.test.ts"
-      - "src-app/tests/**/*.test.tsx"
-      - "src-lib/tests/**/*.test.ts"
-      - "src-lib/tests/**/*.test.tsx"
-      - "src-cli/**/tests/**/*.test.ts"
-      - "src-cli/**/tests/**/*.test.tsx"
-      - "src-monorepo/**/tests/**/*.test.ts"
-      - "src-monorepo/**/tests/**/*.test.tsx"
-    exclude:
-      - "**/node_modules/**"
+    - id: no-tests-dir
+      description: "Tests must live in tests/ directories, not __tests__ or production src/."
+      severity: error
+      evaluator:
+          type: test-location
+          config:
+              expected: "**/*.test.*"
+              forbid:
+                  - "**/__tests__/**"
+                  - "**/src/**/*.test.ts"
+                  - "**/src/**/*.test.tsx"
+              requireCorrespondingTest: false
+      include:
+          - "tests/**/*.test.{ts,tsx}"
+          - "src-*/**/*.test.{ts,tsx}"
+      exclude:
+          - "**/node_modules/**"
 
-  - id: require-corresponding-test
-    description: "Every source file must have a corresponding test."
-    severity: error
-    evaluator:
-      type: test-location
-      config:
-        expected: "**/*.test.*"
-        requireCorrespondingTest: true
-    include:
-      - "scripts/**/*.ts"
-      - "src-app/src/**/*.ts"
-      - "src-lib/src/**/*.ts"
-      - "src-cli/**/src/**/*.ts"
-      - "src-monorepo/**/src/**/*.ts"
-    exclude:
-      - "**/index.ts"
-      - "**/*.d.ts"
-      - "**/types.ts"
-      - "**/node_modules/**"
-      - "**/tests/**"
-      - "scripts/_modes.ts"
-      - "scripts/test-setup.ts"
+    - id: require-corresponding-test
+      description: "Source files should have corresponding tests (info — aggregated E2E suites are valid)."
+      severity: info
+      evaluator:
+          type: test-location
+          config:
+              expected: "**/*.test.*"
+              requireCorrespondingTest: true
+      include:
+          - "scripts/**/*.ts"
+          - "src-*/**/src/**/*.ts"
+      exclude:
+          - "**/index.ts"
+          - "**/*.d.ts"
+          - "**/types.ts"
+          - "**/node_modules/**"
+          - "**/tests/**"

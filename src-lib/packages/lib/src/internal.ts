@@ -5,10 +5,12 @@ export interface CoreOptions {
     shout?: boolean;
 }
 
+/** Add two numbers. */
 export function add(a: number, b: number): number {
     return a + b;
 }
 
+/** Return a greeting, uppercased and punctuated when `shout` is enabled. */
 export function greet(name: string, options: CoreOptions = {}): string {
     const base = `Hello, ${name}`;
     return options.shout ? `${base.toUpperCase()}!` : `${base}.`;

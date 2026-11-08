@@ -6,6 +6,7 @@ export type { Prettify } from './types';
 
 import { randomBytes } from 'node:crypto';
 
+/** Return a time-prefixed identifier backed by Node's cryptographic RNG. */
 export function getSecureRandomId(): string {
     const timePart = Date.now().toString(36);
     const bytes = randomBytes(12).toString('base64url');

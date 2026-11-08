@@ -1,0 +1,16 @@
+$schema: "@gobing-ai/spur/schemas/rule-file.schema.json"
+# Biome is the only linter. ESLint suppressions are dead bypasses in source and tests.
+include:
+    - "scripts/**/*.{ts,tsx}"
+    - "src-*/**/*.{ts,tsx}"
+exclude:
+    - "**/node_modules/**"
+    - "**/dist/**"
+rules:
+    - id: no-eslint-suppressions
+      description: "Do not use ESLint disable comments; remove them and fix the underlying issue."
+      severity: error
+      evaluator:
+          type: rg
+          config:
+              pattern: "eslint-disable"

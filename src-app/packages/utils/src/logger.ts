@@ -1,6 +1,7 @@
 /** Minimal structured-output utility. */
 const encoder = new TextEncoder();
 
+/** Structured output helpers for standard output and error streams. */
 export const logger = {
     info(...args: unknown[]): void {
         const line = `${args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}\n`;

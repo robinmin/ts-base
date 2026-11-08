@@ -1,25 +1,17 @@
-# No Biome suppression comments in production source.
-# Adapted from ts-libs, re-scoped to ts-base's multi-scaffold layout.
-# scripts/setup.ts excluded — its `Record<string, any>` for free-form
-# package.json is a well-justified suppression.
+$schema: "@gobing-ai/spur/schemas/rule-file.schema.json"
+# Production source must fix lint findings rather than suppress Biome rules.
 include:
-  - "scripts/**/*.ts"
-  - "src-app/src/**/*.ts"
-  - "src-lib/src/**/*.ts"
-  - "src-cli/**/src/**/*.ts"
-  - "src-monorepo/**/src/**/*.ts"
+    - "scripts/**/*.{ts,tsx}"
+    - "src-*/**/src/**/*.{ts,tsx}"
 exclude:
-  - "**/node_modules/**"
-  - "**/dist/**"
-  - "**/tests/**"
-  - "scripts/setup.ts"
+    - "**/node_modules/**"
+    - "**/dist/**"
+    - "**/tests/**"
 rules:
-  - id: no-biome-suppressions
-    description: >
-      Do not use biome-ignore or biome-ignore-all comments to suppress lint
-      rules.  Fix the underlying issue instead.
-    severity: error
-    evaluator:
-      type: rg
-      config:
-        pattern: "biome-ignore"
+    - id: no-biome-suppressions
+      description: "Do not use biome-ignore comments in production source; fix the underlying issue."
+      severity: error
+      evaluator:
+          type: rg
+          config:
+              pattern: "biome-ignore"

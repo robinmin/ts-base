@@ -1,40 +1,33 @@
 # Spur Rules
 
-This directory is the **single source of truth** for Spur's quality-gate ruleset.
-It is self-contained and authoritative — `spur rule run` resolves all categories
-and presets from local `.spur/rules/**/*.yaml` with no fallback to a global
-install or to ts-libs.
+Project-owned Spur 0.4.27 rule overlays for ts-base's scripts and four scaffold layouts.
+Local files shadow the same relative paths in global/bundled catalogs. Additional catalog
+rules can still join a category, so presets explicitly disable constraints that target
+other architectures instead of relying on machine-global state.
 
 ## Categories
 
-| Category | Dir | Purpose |
+| Category | Directory | Purpose |
 | --- | --- | --- |
-| `typescript` | `typescript/` | TypeScript tooling, output boundaries, biome-suppression ban, no `debugger` |
-| `strict` | `strict/` | Opt-in strict rules (runtime boundaries, HTTP boundaries, structural) |
-| `boundary` | `boundary/` | DB/DAO boundary enforcement |
-| `structure` | `structure/` | File layout, protected files, no focused/skipped tests |
-| `quality` | `quality/` | Post-test gates (coverage) |
-| `surface` | `surface/` | CLI surface consistency (registerXxxCommand wiring, --json serialization) |
+| `typescript` | `typescript/` | Bun tooling, output boundaries, suppression bans, debugger and mock-leak checks |
+| `structure` | `structure/` | Secrets/file safety, test placement, focused/skipped tests |
+| `boundary` | `boundary/` | Bun-native SQL placement and repository-script environment access |
+| `strict` | `strict/` | HTTP-client hygiene and local rule-file validation |
+| `quality` | `quality/` | Per-file coverage and advisory TSDoc checks |
+| `migration` | `migration/` | On-demand ripgrep-pattern dialect validation |
+
+Source globs cover `scripts/`, `src-app/`, `src-cli/`, `src-lib/`, and `src-monorepo/`,
+including nested `apps/*` and `packages/*` workspaces. Generated-project architecture
+exceptions are documented beside the relevant rule.
 
 ## Presets
 
 | Preset | When | Extends |
 | --- | --- | --- |
-| `recommended-pre-check` | Before tests | `typescript`, `structure`, `boundary`, `surface` |
+| `recommended-pre-check` | Before tests | `typescript`, `structure`, `boundary`, `strict` |
 | `recommended-post-check` | After tests | `quality` |
-| `strict-check` | Opt-in | `strict` |
+| `strict-check` | Strict rules only | `strict` |
+| `rg-migration` | On demand | `migration` |
 
-## Relationship to ts-libs
-
-Rules originally authored in `ts-libs/.spur/rules/` were **absorbed and adapted**
-(here, not copied verbatim). Each absorbed file carries an `Absorbed from
-ts-libs/.spur/rules/...` header documenting what was re-scoped, omitted, or
-tuned for Spur's app-repo layout. After absorption, ts-libs and spur-new
-maintain their rulesets independently.
-
-## Not absorbed (Spur-irrelevant)
-
-- `typescript/esm-build-conventions` — governs ts-libs' library publish/dist
-  flow. Spur apps don't publish libraries this way.
-- `migration/rg-dialect` — one-time grep→rg migration helper.
-- `migration/rg-migration` — one-time grep→rg migration helper.
+Validate the catalog with `spur rule validate --json` and inspect the resolved rules with
+`spur rule list --preset <name> --json` before changing a gate.

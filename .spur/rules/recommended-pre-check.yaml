@@ -1,49 +1,39 @@
 $schema: "@gobing-ai/spur/schemas/preset.schema.json"
-# Recommended pre-check preset — portable rule categories from global install.
-# Use with: spur rule run --preset recommended-pre-check
-#
-# Runs BEFORE tests (test-pre-check). TypeScript quality, structural, DB
-# boundary, and CLI surface consistency rules. TSDoc exports run in post-check
-# alongside coverage-gate.
+# Project pre-check: TypeScript, repository structure, database/environment
+# boundaries, and opt-in HTTP/rule-file hygiene. Coverage and TSDoc run post-test.
 name: recommended-pre-check
 extends:
-  - typescript
-  - structure
-  - boundary
-  - surface
-# Disable rules inherited from the global install that do not apply to ts-base.
-# Each entry below was authored for a project with a different architecture
-# (Drizzle + @gobing-ai/ts-db, a Vite web app with `apps/web/tests/` DOM
-# helpers, a Vue UI seam, a planning-folder convention) and either:
-#   - targets file globs that do not exist in ts-base (rg evaluator fails with
-#     "no files were searched"), or
-#   - enforces an architecture ts-base does not adopt.
-# Disabling here is preferred to deleting the global rule files: it documents
-# the intent and survives a `bun install` that refreshes the cache.
+    - typescript
+    - structure
+    - boundary
+    - strict
+
+# Global and bundled catalogs also contain rules for Spur's own architecture and
+# other projects. Keep those constraints out explicitly; local files shadow the
+# corresponding generic rules and carry ts-base's actual scaffold globs.
 disable:
-  # Stale Drizzle / @gobing-ai/ts-db architecture assumptions. ts-base uses
-  # Bun-native SQL via `bun`'s `SQL` tagged template. Local
-  # `boundary/dao-boundary.yaml` enforces the actually-applicable rules.
-  - ts-db-only-in-domain
-  - drizzle-only-in-domain-schema
-  - tables-via-defineTable
-  - no-hand-written-ddl-for-drizzle-tables
-  # happy-dom + module-mock rules target `apps/web/tests/**/*.test.ts` DOM
-  # helper patterns. ts-base web tests have no DOM layer (no `apps/web/tests/`
-  # directory); the rules' rg include globs match zero files and abort with
-  # "no files were searched".
-  - guarded-happy-dom-register
-  - happy-dom-teardown-via-helper
-  - no-leaky-mock-module
-  - no-module-scope-import-calls
-  - prefer-accessible-role-for-button-queries
-  - no-unmocked-module-eval-side-effects
-  # UI / planning / vendor / runtime-path rules apply to the Vue + Cloudflare
-  # Workers + task-planning architecture the global preset was authored for.
-  # ts-base has none of: a `ui/` folder, `.tasks/config.jsonc`, vendor
-  # references, or a runtime path-mapping convention.
-  - structured-config-loader-only-in-config
-  - no-legacy-tasks-config-jsonc
-  - no-hardcoded-planning-folder
-  - sp-no-vendor-refs
-  - sp-runtime-path
+    # Drizzle / ts-db persistence is not used; Bun-native SQL stays in packages/db.
+    - ts-db-only-in-domain
+    - drizzle-only-in-domain-schema
+    - tables-via-defineTable
+    - no-hand-written-ddl-for-drizzle-tables
+    # Spur's DOM helpers and module-evaluation singleton registry do not exist here.
+    - guarded-happy-dom-register
+    - happy-dom-teardown-via-helper
+    - no-module-scope-import-calls
+    - prefer-accessible-role-for-button-queries
+    - no-unmocked-module-eval-side-effects
+    - no-syscall-emulation-in-boundary-mock
+    # Spur application/plugin internals are outside this template.
+    - structured-config-loader-only-in-config
+    - no-legacy-tasks-config-jsonc
+    - no-hardcoded-planning-folder
+    - sp-no-vendor-refs
+    - sp-runtime-path
+    - sp-plugin-standalone
+    - sp-script-placement
+    - no-relative-testing-module-import
+    - no-testing-subpath-import
+    # ts-base uses Bun.$ / node:fs at CLI edges and does not adopt ts-runtime seams.
+    - no-direct-process-spawn
+    - no-direct-fs-io

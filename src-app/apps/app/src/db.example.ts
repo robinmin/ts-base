@@ -11,6 +11,7 @@
  */
 import { SQL } from 'bun';
 
+/** A user row stored in the example database. */
 export interface User {
     id: number;
     email: string;
@@ -25,12 +26,14 @@ function sql(): SQL {
     return _client;
 }
 
+/** Find a user by exact email address, returning undefined when no row matches. */
 export async function findUserByEmail(email: string): Promise<User | undefined> {
     // `email` is bound as a parameter, not string-interpolated.
     const rows = await sql()<User[]>`SELECT id, email FROM users WHERE email = ${email} LIMIT 1`;
     return rows[0];
 }
 
+/** Insert a user and return the persisted row. */
 export async function createUser(email: string): Promise<User> {
     const [user] = await sql()<User[]>`
         INSERT INTO users ${sql()({ email })}
@@ -42,6 +45,7 @@ export async function createUser(email: string): Promise<User> {
     return user;
 }
 
+/** Close the lazily created example database connection. */
 export async function close(): Promise<void> {
     await sql().close();
 }

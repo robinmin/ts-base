@@ -1,22 +1,17 @@
-# No `debugger` statements in production source.
-# Part of the recommended-pre-check preset.
+$schema: "@gobing-ai/spur/schemas/rule-file.schema.json"
+# Do not ship debugger statements in production source.
 include:
-  - "scripts/**/*.ts"
-  - "src-app/src/**/*.ts"
-  - "src-lib/src/**/*.ts"
-  - "src-cli/**/src/**/*.ts"
-  - "src-monorepo/**/src/**/*.ts"
+    - "scripts/**/*.{ts,tsx}"
+    - "src-*/**/src/**/*.{ts,tsx}"
 exclude:
-  - "**/node_modules/**"
-  - "**/dist/**"
-  - "**/tests/**"
+    - "**/node_modules/**"
+    - "**/dist/**"
+    - "**/tests/**"
 rules:
-  - id: no-debugger-statement
-    description: >
-      Do not commit `debugger` statements in production source. They pause
-      execution under an attached inspector and have no place in shipped code.
-    severity: error
-    evaluator:
-      type: rg
-      config:
-        pattern: "\\bdebugger\\b\\s*;?"
+    - id: no-debugger-statement
+      description: "Do not commit debugger statements in production source."
+      severity: error
+      evaluator:
+          type: rg
+          config:
+              pattern: "\\bdebugger\\b\\s*;?"

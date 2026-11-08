@@ -2,6 +2,7 @@ import type { Planet } from '@SCOPE/api';
 import { useEffect, useState } from 'react';
 import { orpc } from './orpc';
 
+/** Render the planet list and its loading and error states. */
 export function App() {
     const [planets, setPlanets] = useState<Planet[]>([]);
     const [error, setError] = useState<string | null>(null);
