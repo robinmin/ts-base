@@ -66,6 +66,18 @@ A Bun + TypeScript + Biome **publishable library**. The design optimizes for run
 
 ---
 
+## ADR-006 — TypeScript 7 supported by the library peer range
+
+**Status:** Accepted · **Date:** 2026-11-07 · **Amends:** ADR-002.
+
+**Decision.** Widen `packages/lib`'s TypeScript peer range from `>=5.4 <7` to `>=5.4 <8` and use TypeScript 7 in the scaffold toolchain. The `tsc` emit and dual-entry export contracts are unchanged.
+
+**Why.** The generated project can use the current compiler without imposing that same major version on library consumers.
+
+**Detail:** `src-lib/package.json`, `src-lib/packages/lib/package.json`, and generated-library build/smoke verification.
+
+---
+
 ## Decisions deliberately deferred
 
 - **Framework integrations / React bindings** — out of scope; a new entry + ADR if needed.

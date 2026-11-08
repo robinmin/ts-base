@@ -2,7 +2,7 @@
     "name": "@SCOPE/root",
     "type": "module",
     "private": true,
-    "packageManager": "bun@1.4.3",
+    "packageManager": "bun@1.4.4",
     "workspaces": [
         "packages/*"
     ],
@@ -27,7 +27,7 @@
         "check:full": "bun run lint && bun run build && bun run smoke:dist && bun run test:full"
     },
     "devDependencies": {
-        "@types/bun": "1.4.3",
-        "typescript": "~5.9.0"
+        "@types/bun": "1.4.4",
+        "typescript": "~7.0.2"
     }
 }

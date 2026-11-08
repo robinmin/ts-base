@@ -17,8 +17,9 @@ tooling/
 
 Workspaces reference each other by the project scope (`@<scope>/*`), set during `bun run setup` from the root `package.json` name.
 
-- **Runtime / package manager / test runner:** Bun `1.4.3`. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
-- **Lint + format:** Biome `2.5.15`. No ESLint, no Prettier.
+- **Runtime / package manager / test runner:** Bun `1.4.4`. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
+- **Language / compiler:** TypeScript `~7.0.2`, strict mode.
+- **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 

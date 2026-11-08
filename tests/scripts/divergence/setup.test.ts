@@ -669,7 +669,10 @@ describe('runSetupDirect (cli mode)', () => {
         await writeFile(join(root, 'src-cli', 'apps', 'cli', 'index.ts'), 'export {};');
         await writeFile(join(root, 'src-cli', 'packages', 'utils', 'index.ts'), 'export {};');
         await writeFile(join(root, 'package.json'), JSON.stringify({ name: '@test/cli' }));
-        await writeFile(join(root, 'src-cli', 'package.json'), JSON.stringify({ name: 'cli-root' }));
+        await writeFile(
+            join(root, 'src-cli', 'package.json'),
+            JSON.stringify({ name: 'cli-root', scripts: { setup: 'bun run setup', pretest: 'bun run pretest' } }),
+        );
         await mkdir(join(root, '.github'), { recursive: true });
         for (const m of ['app', 'lib', 'cli', 'mono']) {
             await mkdir(join(root, '.github', `workflows-${m}`), { recursive: true });
@@ -710,6 +713,9 @@ describe('runSetupDirect (cli mode)', () => {
         expect(await Bun.file(join(root, 'apps', 'cli', 'index.ts')).exists()).toBe(true);
         // src-cli removed after promotion
         expect(await Bun.file(join(root, 'src-cli')).exists()).toBe(false);
+        const promotedPkg = (await parseJsonFile(join(root, 'package.json'))) as { scripts?: Record<string, string> };
+        expect(promotedPkg.scripts?.setup).toBeUndefined();
+        expect(promotedPkg.scripts?.pretest).toBeUndefined();
     });
 
     it('resolves tooling symlinks, applies scope, repairs agent symlinks, drops tests/scripts', async () => {
@@ -788,7 +794,10 @@ describe('runSetup (CLI entry)', () => {
         await mkdir(join(root, 'src-app', 'packages', 'config'), { recursive: true });
         await mkdir(join(root, 'src-app', 'packages', 'utils'), { recursive: true });
         await mkdir(join(root, 'src-app', 'tooling'), { recursive: true });
-        await writeFile(join(root, 'src-app', 'package.json'), JSON.stringify({ name: 'ws-root' }));
+        await writeFile(
+            join(root, 'src-app', 'package.json'),
+            JSON.stringify({ name: 'ws-root', scripts: { setup: 'bun run setup', pretest: 'bun run pretest' } }),
+        );
         await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'index.ts'), '// app\n');
         await mkdir(join(root, 'src-lib'));
         await mkdir(join(root, 'src-cli'));
@@ -819,5 +828,8 @@ describe('runSetup (CLI entry)', () => {
         expect(code).toBe(0);
         // Workspace promoted - apps/app/src/index.ts exists, not flat src/
         expect(await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).exists()).toBe(true);
+        const promotedPkg = (await parseJsonFile(join(root, 'package.json'))) as { scripts?: Record<string, string> };
+        expect(promotedPkg.scripts?.setup).toBeUndefined();
+        expect(promotedPkg.scripts?.pretest).toBeUndefined();
     });
 });

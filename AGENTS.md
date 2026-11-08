@@ -67,8 +67,9 @@ Update these files when changing project direction, workflow contracts, or archi
 
 ## Toolchain (do not swap)
 
-- **Runtime / package manager / test runner:** Bun `1.4.3`. No npm/pnpm/yarn. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
-- **Lint + format:** Biome `2.5.15`. No ESLint, no Prettier.
+- **Runtime / package manager / test runner:** Bun `1.4.4`. No npm/pnpm/yarn. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
+- **Language / compiler:** TypeScript `~7.0.2`, strict mode.
+- **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto use` to install. Custom Biome/cog plugins live in `.moon/plugins/`.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 
@@ -113,7 +114,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 
 - Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts` — e.g. `packages/lib/tests/`, `apps/app/tests/`), using `bun:test`.
 - `bun test` and `bun run test` are the hermetic default lane: pretest creates local workspace symlinks only, no `bun install` subprocess is spawned, and install-capable cases are not registered. `bun run test:integration` explicitly installs scaffold dependencies with frozen lockfiles and runs every network-backed promotion case; run it before merging scaffold-promotion changes and before tagging a release.
-- Coverage target is **line ≥ 90% and function ≥ 90% in aggregate** (`bunfig.toml`'s `coverageThreshold`). Bun does not yet enforce per-file thresholds; treat per-file as an aspirational target reviewed at PR time.
+- Coverage target is **line ≥ 90% and function ≥ 90% per file** (`bunfig.toml`'s `coverageThreshold`); aggregate coverage is reported too. Bun 1.4.4 fails the suite when any measured file falls below either threshold.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies (e.g. the RNG in `getRandomId`) to keep tests deterministic.
 
 ## Conventions & boundaries

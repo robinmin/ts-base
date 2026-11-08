@@ -1,6 +1,8 @@
 import { IN_MEMORY_DATABASE_URL } from '@SCOPE/config';
 import { afterEach, describe, expect, it } from 'bun:test';
-import { createMigratedDatabase, healthCheck, resetDb } from '../src/connection';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createDatabase, createMigratedDatabase, healthCheck, resetDb } from '../src/connection';
 
 const databases: Awaited<ReturnType<typeof createMigratedDatabase>>[] = [];
 
@@ -24,5 +26,16 @@ describe('database lifecycle', () => {
         await resetDb(database);
         const users = await database`SELECT * FROM users`;
         expect(users).toHaveLength(0);
+    });
+
+    it('rejects and cleans up when the initial migration cannot open the database', async () => {
+        const databaseUrl = join(tmpdir(), crypto.randomUUID(), 'db.sqlite');
+        await expect(createMigratedDatabase(databaseUrl)).rejects.toThrow();
+    });
+
+    it('returns false when the health-check query fails', async () => {
+        const database = createDatabase();
+        await database.close();
+        expect(await healthCheck(database)).toBe(false);
     });
 });

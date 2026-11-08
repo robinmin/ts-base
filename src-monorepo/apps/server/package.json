@@ -13,7 +13,7 @@
         "@SCOPE/api": "workspace:*",
         "@SCOPE/config": "workspace:*",
         "@SCOPE/utils": "workspace:*",
-        "@orpc/server": "^1.14.3",
-        "hono": "^4.12.21"
+        "@orpc/server": "^1.16.2",
+        "hono": "^4.13.17"
     }
 }
