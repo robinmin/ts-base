@@ -149,12 +149,12 @@ bun run spur-check   # lint + Spur pre-check + tests + Spur post-check
 bun run check:full   # lint + tests (with snapshots)
 ```
 
-`spur-check` runs the quiet variant: workspace tests and the root coverage run print dots, and the
-Spur rules run with `--no-logo` and without `--verbose`, so a green run ends in one summary line.
-`spur-check:full` adds `--verbose` (logo plus per-rule progress) and runs the suite once at the root
-with snapshot updates.
+`spur-check` runs the quiet variant: the suite runs once from the root with the dots reporter, and
+the Spur rules run with `--no-logo` and without `--verbose`, so a green run ends in one summary line.
+`spur-check:full` adds `--verbose` (logo plus per-rule progress) and updates snapshots in that same
+single run.
 
-Spur rules are customized under `.spur/rules/` for ts-base's multi-scaffold layout; presets explicitly disable inherited rules that target other architectures. Runtime behavior rules (DB boundaries, TSDoc, output seams, test correspondence) cover all five source locations — `scripts/`, `src-app/`, `src-lib/`, `src-cli/`, and `src-monorepo/` — so the checks remain effective after a single mode is promoted. Setup retargets the two layout-bound pieces at the chosen mode: `.spur/config.yaml`'s `name` and the coverage-gate `include` globs; promoted workspace projects also gain `test:coverage`, the single root coverage run that writes the `.coverage/lcov.info` the gate reads.
+Spur rules are customized under `.spur/rules/` for ts-base's multi-scaffold layout; presets explicitly disable inherited rules that target other architectures. Runtime behavior rules (DB boundaries, TSDoc, output seams, test correspondence) cover all five source locations — `scripts/`, `src-app/`, `src-lib/`, `src-cli/`, and `src-monorepo/` — so the checks remain effective after a single mode is promoted. Setup retargets the two layout-bound pieces at the chosen mode: `.spur/config.yaml`'s `name` and the coverage-gate `include` globs; promoted workspace projects also run their tests as one universal root `bun run test` that writes the `.coverage/lcov.info` the gate reads.
 
 Spur internals must not leak into generated end-user projects unless setup exposes an explicit option.
 

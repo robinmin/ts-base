@@ -78,9 +78,8 @@ touches a command/config/schema keeps `04_DESIGN.md` in sync in the **same commi
 bun run lint       # biome check + workspace typecheck  (the gate)
 bun run format     # biome check --write                (autofix)
 bun run autofix    # format then typecheck
-bun run test       # workspace-aware test (--filter, all workspaces)
-bun run test:coverage  # one root run writing .coverage/lcov.info for the Spur coverage gate
-bun run test:full  # root run with snapshot updates (text reporter)
+bun run test       # one universal coverage run across every workspace (dots)
+bun run test:full  # same run with snapshot updates (text reporter)
 bun run spur-check # quiet gate: dots + rule summary (--no-logo)
 bun run spur-check:full  # verbose gate: logo + per-rule progress
 bun run build      # workspace-aware build (--filter, all workspaces with a build script)
@@ -101,9 +100,11 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts`), using `bun:test`.
-- `bun run test:coverage` runs the suite once from the root and writes the single `.coverage/lcov.info`
-  the Spur coverage gate reads; `bun run test-post-check` runs it automatically.
-- Coverage requires **line >= 90% and function >= 90%**; each package's `bunfig.toml` keeps the thresholds in the package cwd where Bun workspace tests load them, and ignores `../**` so a workspace dependency's uncovered code cannot fail the depending package's gate.
+- `bun run test` runs the suite once from the root across every workspace and writes the single
+  `.coverage/lcov.info` the Spur coverage gate reads.
+- Coverage requires **line >= 90% and function >= 90%** per file: the root run enforces the root
+  `bunfig.toml` threshold, and each package `bunfig.toml` mirrors it for package-local runs and
+  ignores `../**` so a workspace dependency's uncovered code cannot fail the depending package.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation.
 - For CLI stdout assertions, spy on `process.stdout.write` (the CLI uses it directly so output is testable without log-format coupling).
 

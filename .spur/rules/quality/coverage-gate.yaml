@@ -1,7 +1,6 @@
 $schema: "@gobing-ai/spur/schemas/rule-file.schema.json"
-# Per-file line coverage from the root `.coverage/lcov.info` written by the root test run
-# (`bun run test` here, `bun run test:coverage` after setup). Setup retargets the `include`
-# globs at the promoted layout.
+# Per-file line coverage from the root `.coverage/lcov.info` written by the single root
+# `bun run test`. Setup retargets the `include` globs at the promoted layout.
 rules:
     - id: coverage-gate
       description: "Per-file line coverage meets the 90% threshold from bunfig.toml."
