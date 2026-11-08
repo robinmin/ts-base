@@ -4,4 +4,7 @@ coverageDir = ".coverage"
 coverageReporter = ["text", "lcov"]
 coverageThreshold = { lines = 0.9, functions = 0.9 }
 coverageSkipTestFiles = true
+# A workspace run also loads its workspace dependencies; their coverage is
+# measured by their own package, so only this package counts toward the gate.
+coveragePathIgnorePatterns = ["../**"]
 pathIgnorePatterns = ["dist/**", "node_modules/**"]
