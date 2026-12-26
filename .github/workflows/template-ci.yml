@@ -24,6 +24,6 @@ jobs:
             - uses: oven-sh/setup-bun@v2.2.0
             - run: bun install --frozen-lockfile --ignore-scripts
             - run: sudo apt-get update && sudo apt-get install -y ripgrep rsync
-            - run: bun run lint
             - run: bun run test:integration
+            - run: bun run lint
             - run: bun run test:setup
