@@ -33,8 +33,6 @@ jobs:
             - uses: actions/checkout@v7.0.1
 
             - uses: oven-sh/setup-bun@v2.2.0
-              with:
-                  registry-url: "https://registry.npmjs.org"
 
             - run: bun install --frozen-lockfile
 
@@ -47,6 +45,9 @@ jobs:
             - name: publish to npm
               working-directory: packages/lib
               run: |
+                  : "${NODE_AUTH_TOKEN:?NPM_TOKEN is required for npm publication}"
+                  export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
+                  printf '%s\n' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$NPM_CONFIG_USERCONFIG"
                   VERSION=$(bun --print "require('./package.json').version")
                   if [[ "$VERSION" == *-* ]]; then
                     bunx npm publish --access public --provenance --tag next

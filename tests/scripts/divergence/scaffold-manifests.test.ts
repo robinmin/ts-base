@@ -15,6 +15,39 @@ async function readWorkflow(mode: string, file: string): Promise<string> {
     return readFile(join(projectRoot, '.github', `workflows-${mode}`, file), 'utf-8');
 }
 
+describe('scaffold dependency catalogs', () => {
+    for (const { scaffold } of MODES) {
+        it(`keeps ${scaffold} versions in its own catalog and aligns the shared toolchain`, async () => {
+            const template = await Bun.file(join(projectRoot, 'package.json')).json();
+            const root = join(projectRoot, `src-${scaffold}`);
+            const pkg = await Bun.file(join(root, 'package.json')).json();
+            expect(pkg.packageManager).toBe(template.packageManager);
+            expect(pkg.catalog).toMatchObject(template.devDependencies);
+
+            const used = new Set<string>();
+            const files = new Bun.Glob('{apps,packages}/*/package.json').scanSync({ cwd: root });
+            for (const file of ['package.json', ...files]) {
+                const manifest = await Bun.file(join(root, file)).json();
+                if (!manifest.private) expect(JSON.stringify(manifest)).not.toContain('catalog:');
+                for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+                    for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
+                        if (name.startsWith('@SCOPE/')) {
+                            expect(spec).toBe('workspace:*');
+                        } else {
+                            expect(spec).toBe('catalog:');
+                            used.add(name);
+                        }
+                    }
+                }
+                for (const peer of Object.values(manifest.peerDependencies ?? {})) {
+                    expect(peer).not.toMatch(/^(catalog|workspace):/);
+                }
+            }
+            expect([...used].sort()).toEqual(Object.keys(pkg.catalog).sort());
+        });
+    }
+});
+
 describe('generated scaffold hooks and CI contracts', () => {
     it('keeps bun install hook-free and exposes hooks:install in every scaffold manifest', async () => {
         for (const { scaffold } of MODES) {
@@ -50,6 +83,16 @@ describe('generated scaffold hooks and CI contracts', () => {
         expect(workflow).toContain('run: bun run smoke:dist');
         expect(workflow).not.toContain('bun run size');
         expect(pkg.scripts?.['smoke:dist']).toBeDefined();
+    });
+
+    it('scopes npm credentials to the library publish step', async () => {
+        const workflow = await readWorkflow('lib', 'release-please.yml');
+        const [before, publish, after] = workflow.split(/- name: publish to (?:npm|JSR)/);
+        expect(workflow).not.toContain('registry-url:');
+        expect(publish).toContain(`NODE_AUTH_TOKEN: \${{ secrets.NPM_TOKEN }}`);
+        expect(publish).toContain(`//registry.npmjs.org/:_authToken=\\\${NODE_AUTH_TOKEN}`);
+        expect(publish).toContain('NPM_CONFIG_USERCONFIG');
+        expect(`${before}${after}`).not.toMatch(/NODE_AUTH_TOKEN|NPM_CONFIG_USERCONFIG|secrets\.NPM_TOKEN/);
     });
 
     it('gates the library release to the default branch and publishes only a released package', async () => {

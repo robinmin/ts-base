@@ -11,6 +11,6 @@
     },
     "dependencies": {
         "@SCOPE/utils": "workspace:*",
-        "@orpc/contract": "^1.17.4"
+        "@orpc/contract": "catalog:"
     }
 }

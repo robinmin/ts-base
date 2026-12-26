@@ -4,7 +4,7 @@ name: Make generated CI and release workflows usable on a fresh runner
 status: done
 template: standard
 created_at: 2026-12-26T06:40:18.410Z
-updated_at: "2026-12-26T19:54:32.206Z"
+updated_at: "2026-12-26T20:15:01.710Z"
 priority: P1
 
 estimate_hours: 5
@@ -104,7 +104,7 @@ Goal: generated manifests and CI run on a fresh Bun-only runner, and the library
 
 | Priority | Dimension | Location | Finding |
 |----------|-----------|----------|----------|
-| P4 | setup-bun registry-url is supported but deprecated; workflow authorization needed for edit | — | .github/workflows-lib/release-please.yml:37 |
+| P4 | — | — | No findings (verify verdict PASS) |
 
 ### References
 

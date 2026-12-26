@@ -5,21 +5,23 @@
     "": {
       "name": "@SCOPE/root",
       "devDependencies": {
-        "@biomejs/biome": "2.6.12",
-        "@types/bun": "1.5.0",
-        "typescript": "~7.1.2",
+        "@biomejs/biome": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "packages/lib": {
       "name": "@SCOPE/lib",
       "version": "0.0.0",
-      "devDependencies": {
-        "@types/bun": "1.5.0",
-      },
       "peerDependencies": {
         "typescript": ">=5.4 <8",
       },
     },
+  },
+  "catalog": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.5.0",
+    "typescript": "~7.1.2",
   },
   "packages": {
     "@SCOPE/lib": ["@SCOPE/lib@workspace:packages/lib"],

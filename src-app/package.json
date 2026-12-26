@@ -7,6 +7,12 @@
         "apps/*",
         "packages/*"
     ],
+    "catalog": {
+        "@biomejs/biome": "2.6.12",
+        "@types/bun": "1.5.0",
+        "typescript": "~7.1.2",
+        "zod": "^4.6.7"
+    },
     "scripts": {
         "hooks:install": "lefthook install",
         "start": "bun run --filter './apps/*' start",
@@ -28,8 +34,8 @@
         "check:full": "bun run lint && bun run test:full"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.12",
-        "@types/bun": "1.5.0",
-        "typescript": "~7.1.2"
+        "@biomejs/biome": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:"
     }
 }

@@ -20,6 +20,7 @@ Workspaces reference each other by the project scope (`@<scope>/*`), set during 
 - **Runtime / package manager / test runner:** Bun `1.5.0`. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
 - **Language / compiler:** TypeScript `~7.1.2`, strict mode.
 - **Lint + format:** Biome `2.6.12`. No ESLint, no Prettier.
+- **Dependencies:** edit external versions in the root `package.json` catalog, then run `bun install` at the root and commit `bun.lock`. Use `catalog:` in private workspaces, `workspace:*` for local links, and explicit semver for peer ranges.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
 - **Git hooks:** Lefthook — run `bun run hooks:install` after `bun install` to wire them. **Conventional commits:** cocogitto (`cog`).
 

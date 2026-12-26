@@ -44,7 +44,7 @@ Everything below is written into the generated project by `bun run setup` and is
 | `.spur/rules/quality/coverage-gate.yaml` `include` | Rewritten per mode: `apps/**/src/**` + `packages/**/src/**` (app/cli/mono) or `packages/**/src/**` (lib); the template's `scripts/**` + per-scaffold globs match nothing once promoted. |
 | Generated-project `hooks:install` | `lefthook install` as an explicit developer command; `bun install` runs no hook, so a Bun-only runner installs without Lefthook. The temp-copy integration lane passes `PROTO_TRUSTED_PATHS=<project>` when `bun run hooks:install` runs there. |
 | Generated CI | Every `workflows-{app,cli,lib,mono}` CI template uses unfiltered `push`/`pull_request`, `actions/checkout@v7.0.1`, and `oven-sh/setup-bun@v2.2.0` with no `bun-version` input (setup-bun reads `packageManager` from the root manifest). Each covers install, lint, test, and build; lib CI and the release build run `smoke:dist`. |
-| Generated library release | `googleapis/release-please-action@v5.0.4` runs only on the repository's default branch (or `workflow_dispatch`), keeps the path-scoped `release-please-config.json`, and publishes only when `packages/lib--release_created` is true. |
+| Generated library release | `googleapis/release-please-action@v5.0.4` runs only on the repository's default branch (or `workflow_dispatch`), keeps the path-scoped `release-please-config.json`, and publishes only when `packages/lib--release_created` is true. Only the npm publish step maps `NPM_TOKEN` to `NODE_AUTH_TOKEN` and sets `NPM_CONFIG_USERCONFIG` to a temporary file referencing that variable for `registry.npmjs.org`. |
 
 ## Convergence command surface
 
@@ -61,11 +61,11 @@ Everything below is written into the generated project by `bun run setup` and is
 |---|---|
 | Root and scaffold `packageManager` | `bun@1.5.0`. |
 | `.prototools` | Bun `1.5.0`, Biome `2.6.12`, cocogitto `7.0.0`, Lefthook `2.3.3`. |
-| TypeScript | `~7.1.2` in the template root and every scaffold root; no generated mode relies on an inherited `tsc`. |
+| Scaffold `package.json` → `catalog` | Each of `src-app`, `src-cli`, `src-lib`, and `src-monorepo` owns one top-level map of external package names to semver specs. The root and private workspaces use `catalog:` for external runtime, development, and optional dependencies. Internal links use `workspace:*`. |
+| Shared tools | Each scaffold catalog matches the template root's `devDependencies` for TypeScript, Biome, and Bun types. The library workspace root owns its Bun types so the npm package manifest stays portable. |
 | Library peer range | `src-lib/packages/lib` accepts TypeScript `>=5.4 <8` (`docs/00_ADR-lib.md` ADR-006); consumers are not forced onto the scaffold compiler major. |
 | Monorepo DB peer range | `src-monorepo/packages/db` keeps Bun `>=1.3` as its compatibility floor; this is not the development-tool pin. |
 | Lockfiles | `bun.lock` exists at the template root and in all four scaffolds, including `src-lib/bun.lock`. |
-| Scaffold `@biomejs/biome` | Every scaffold root declares `@biomejs/biome` `2.6.12` so a promoted project lints without a proto shim — generated CI installs only Bun. |
 | `.prototools` trust | Proto ignores `plugins.tools` (biome, cog, lefthook) until the config is trusted; `proto trust .prototools` precedes `proto use` in the quick start, and `PROTO_TRUSTED_PATHS` covers the integration lane. |
 | `biome.json` `files.includes` | `!**/*.md` keeps formatter writes out of tool-owned Markdown task/feature corpus and preserves Biome 2.5's effective Markdown scope. YAML remains checked. |
 

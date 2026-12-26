@@ -5,9 +5,9 @@
     "": {
       "name": "@SCOPE/root",
       "devDependencies": {
-        "@biomejs/biome": "2.6.12",
-        "@types/bun": "1.5.0",
-        "typescript": "~7.1.2",
+        "@biomejs/biome": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:",
       },
     },
     "apps/cli": {
@@ -18,8 +18,8 @@
       "dependencies": {
         "@SCOPE/api": "workspace:*",
         "@SCOPE/utils": "workspace:*",
-        "@orpc/client": "^1.17.4",
-        "@orpc/contract": "^1.17.4",
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
       },
     },
     "apps/server": {
@@ -28,8 +28,8 @@
         "@SCOPE/api": "workspace:*",
         "@SCOPE/config": "workspace:*",
         "@SCOPE/utils": "workspace:*",
-        "@orpc/server": "^1.17.4",
-        "hono": "^5.0.6",
+        "@orpc/server": "catalog:",
+        "hono": "catalog:",
       },
     },
     "apps/web": {
@@ -37,23 +37,23 @@
       "dependencies": {
         "@SCOPE/api": "workspace:*",
         "@SCOPE/utils": "workspace:*",
-        "@orpc/client": "^1.17.4",
-        "@orpc/contract": "^1.17.4",
-        "react": "^19.3.1",
-        "react-dom": "^19.3.1",
+        "@orpc/client": "catalog:",
+        "@orpc/contract": "catalog:",
+        "react": "catalog:",
+        "react-dom": "catalog:",
       },
       "devDependencies": {
-        "@types/react": "19.3.4",
-        "@types/react-dom": "19.3.0",
-        "@vitejs/plugin-react": "^6.4.0",
-        "vite": "^8.4.6",
+        "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "@vitejs/plugin-react": "catalog:",
+        "vite": "catalog:",
       },
     },
     "packages/api": {
       "name": "@SCOPE/api",
       "dependencies": {
         "@SCOPE/utils": "workspace:*",
-        "@orpc/contract": "^1.17.4",
+        "@orpc/contract": "catalog:",
       },
     },
     "packages/config": {
@@ -74,9 +74,25 @@
     "packages/utils": {
       "name": "@SCOPE/utils",
       "dependencies": {
-        "zod": "^4.6.7",
+        "zod": "catalog:",
       },
     },
+  },
+  "catalog": {
+    "@biomejs/biome": "2.6.12",
+    "@orpc/client": "^1.17.4",
+    "@orpc/contract": "^1.17.4",
+    "@orpc/server": "^1.17.4",
+    "@types/bun": "1.5.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "hono": "^5.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.6",
+    "zod": "^4.6.7",
   },
   "packages": {
     "@SCOPE/api": ["@SCOPE/api@workspace:packages/api"],

@@ -28,8 +28,5 @@
     },
     "peerDependencies": {
         "typescript": ">=5.4 <8"
-    },
-    "devDependencies": {
-        "@types/bun": "1.5.0"
     }
 }

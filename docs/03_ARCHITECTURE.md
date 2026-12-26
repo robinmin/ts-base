@@ -38,6 +38,8 @@ generated single-mode project
 
 Setup checks the live tree against the staging baseline before publishing and journals each replacement before writing it. If restoration fails, setup retains the remaining backups in the sibling staging directory and reports their path.
 
+The selected workspace manifest and its lockfile carry the dependency catalog together. Promotion preserves the catalog and its references when rewriting workspace identities, including when app setup removes the config workspace. The template root has its own dependency graph. See ADR-008.
+
 ## Convergence Flow
 
 ```text

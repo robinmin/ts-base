@@ -142,3 +142,13 @@ Convergence can discover reusable code inside source projects. Some code belongs
 **Why.** The shared promotion and lockfile-transform mechanism matches every scaffold's actual workspace layout, removing the stale flat-library description and duplicated promotion drift while preserving the library's single-package boundary.
 
 **Detail:** `docs/00_ADR-lib.md` (ADR-005); `docs/03_ARCHITECTURE.md` (Divergence Flow).
+
+## ADR-008: Each Scaffold Owns Its Dependency Catalog
+
+**Status:** Accepted · **Date:** 2026-12-26
+
+**Decision.** Each scaffold centralizes external runtime and development versions in its own default Bun catalog. Consumer peer ranges stay explicit.
+
+**Why.** A generated project can update shared versions in one place and install independently of the template.
+
+**Detail:** `docs/03_ARCHITECTURE.md` (Divergence Flow); `docs/04_DESIGN.md` (Toolchain and dependency surfaces).

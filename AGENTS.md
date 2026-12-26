@@ -67,6 +67,7 @@ Update these files when changing project direction, workflow contracts, or archi
 
 ## Toolchain (do not swap)
 
+- **Dependency versions:** edit the selected scaffold's root `catalog` and refresh its `bun.lock` from that directory. Keep shared tool pins aligned with the template root. See [04 § Toolchain](docs/04_DESIGN.md#toolchain-and-dependency-surfaces).
 - **Runtime / package manager / test runner:** Bun `1.5.0`. No npm/pnpm/yarn. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
 - **Language / compiler:** TypeScript `~7.1.2`, strict mode.
 - **Lint + format:** Biome `2.6.12`. No ESLint, no Prettier.

@@ -13,9 +13,9 @@
     },
     "dependencies": {
         "@SCOPE/utils": "workspace:*",
-        "commander": "^15.1.0"
+        "commander": "catalog:"
     },
     "devDependencies": {
-        "@types/bun": "1.5.0"
+        "@types/bun": "catalog:"
     }
 }

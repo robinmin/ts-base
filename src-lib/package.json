@@ -6,6 +6,11 @@
     "workspaces": [
         "packages/*"
     ],
+    "catalog": {
+        "@biomejs/biome": "2.6.12",
+        "@types/bun": "1.5.0",
+        "typescript": "~7.1.2"
+    },
     "scripts": {
         "hooks:install": "lefthook install",
         "dev": "bun run --if-present --filter './packages/*' dev",
@@ -27,8 +32,8 @@
         "check:full": "bun run lint && bun run build && bun run smoke:dist && bun run test:full"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.12",
-        "@types/bun": "1.5.0",
-        "typescript": "~7.1.2"
+        "@biomejs/biome": "catalog:",
+        "@types/bun": "catalog:",
+        "typescript": "catalog:"
     }
 }
