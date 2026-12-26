@@ -1,0 +1,29 @@
+# Template-only workflow. Removed by bun run setup.
+name: Template CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+        tags: ["v*"]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: template-ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    checks:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: oven-sh/setup-bun@v2.2.0
+            - run: bun install --frozen-lockfile --ignore-scripts
+            - run: sudo apt-get update && sudo apt-get install -y ripgrep rsync
+            - run: bun run lint
+            - run: bun run test:integration
+            - run: bun run test:setup

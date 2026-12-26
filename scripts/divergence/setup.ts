@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import {
     copyFile,
     lstat,
@@ -256,6 +256,7 @@ async function promoteLibBuildScripts(root: string): Promise<void> {
 
 async function moveWorkflows(root: string, mode: Mode): Promise<void> {
     const src = `${root}/.github/workflows-${mode}`;
+    await rm(join(root, '.github/workflows/template-ci.yml'), { force: true });
     await $`mkdir -p ${root}/.github/workflows`.quiet();
     for await (const entry of new Bun.Glob('*').scan({ cwd: src })) {
         await $`mv ${src}/${entry} ${root}/.github/workflows/${entry}`.quiet();
@@ -357,6 +358,25 @@ function hasInitializationFootprint(projectRoot: string): boolean {
     return ['src/index.ts', 'apps', 'packages'].some((path) => existsSync(join(projectRoot, path)));
 }
 
+function workflowCollisions(projectRoot: string): string[] {
+    const dir = '.github/workflows';
+    const path = join(projectRoot, dir);
+    if (!existsSync(path)) {
+        return [];
+    }
+    const files = readdirSync(path, { withFileTypes: true });
+    const [file] = files;
+    if (
+        files.length === 1 &&
+        file?.isFile() &&
+        file.name === 'template-ci.yml' &&
+        readFileSync(join(path, file.name), 'utf8').startsWith('# Template-only workflow. Removed by bun run setup.')
+    ) {
+        return [];
+    }
+    return [dir];
+}
+
 /**
  * Validate every setup-owned source input and destination before any live path is touched.
  * A missing scaffold input or an existing destination fails closed with no mutation.
@@ -388,7 +408,7 @@ export function preflightPromotion(projectRoot: string, mode: Mode): void {
         'apps',
         'packages',
         'tooling',
-        '.github/workflows',
+        ...workflowCollisions(projectRoot),
         ...(mode === 'lib' ? ['release-please-config.json', '.release-please-manifest.json', 'jsr.json'] : []),
     ];
     for (const path of collisions) {

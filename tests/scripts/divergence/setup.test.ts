@@ -907,6 +907,16 @@ describe('promotion preflight and recovery', () => {
         expect(await stagingLeftovers(root)).toEqual([]);
     });
 
+    it('protects a custom workflow using the template filename', async () => {
+        const root = await appFixture();
+        await mkdir(join(root, '.github', 'workflows'), { recursive: true });
+        await writeFile(join(root, '.github', 'workflows', 'template-ci.yml'), 'name: custom\n');
+        const before = await snapshotFixture(root);
+
+        expect(await runSetupDirect('app', { noDb: false, noConfig: false }, root)).toBe(1);
+        expect(await snapshotFixture(root)).toEqual(before);
+    });
+
     it('leaves the fixture intact when a setup destination already exists', async () => {
         const root = await appFixture();
         await mkdir(join(root, '.github', 'workflows'), { recursive: true });
