@@ -40,7 +40,10 @@ if (integrationLane === '1') {
     async function generatePromoted(mode: 'lib' | 'mono'): Promise<string> {
         const work = await tempDir();
         const source = join(import.meta.dir, '..', '..', '..');
-        await $`rsync -a --exclude node_modules --exclude .git --exclude .coverage --exclude dist ${source}/ ${work}/`.quiet();
+        const { copyTemplate } = await import('../../../scripts/divergence/test-setup-executor');
+        await copyTemplate(source, work);
+        expect(await Bun.file(join(work, '.spur', 'spur.db')).exists()).toBe(false);
+        expect(await Bun.file(join(work, '.spur', 'config.yaml')).exists()).toBe(true);
         await $`git init -q`.cwd(work).quiet();
         await $`git add -A`.cwd(work).quiet();
         await $`git -c user.name=test -c user.email=test@example.invalid commit -q -m init`.cwd(work).quiet();

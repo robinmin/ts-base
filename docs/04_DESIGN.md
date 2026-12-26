@@ -21,7 +21,7 @@ sync: [T3]
 | `bun run bootstrap` | — | Frozen root `bun install` followed by `TS_BASE_TEST_INTEGRATION=1` `ensure-scaffold-installs`; a failing install exits nonzero naming the scaffold. |
 | `bun run test` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=0` | Requires installed scaffold dependencies. Pretest creates local `@SCOPE/*` workspace symlinks and the test run makes no installs. |
 | `bun run test:integration` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=1` | Installs the app, CLI, and monorepo scaffold dependencies with `--frozen-lockfile`, then runs the coverage suite and all install-capable generated-project tests. Invalid lane values fail before tests register. |
-| Integration first-use probes | The install-capable lane packs the generated lib tarball into a NodeNext consumer (`tsc --noEmit`, system Node) and routes `/rpc/list` through the generated Vite `/rpc` proxy to an ephemeral Bun API; both probes fail closed on a broken declaration specifier or missing proxy and close their listeners. |
+| Integration first-use probes | The install-capable lane installs the generated lib tarball with Bun in a temporary NodeNext consumer and checks both exports with `tsc --noEmit` and system Node. The web probe routes `/rpc/list` through Vite to an ephemeral Bun API. |
 
 ## Promoted project surface
 
@@ -53,7 +53,7 @@ Everything below is written into the generated project by `bun run setup` and is
 | `converge scan` | `--from <path> --mode <app\|lib\|cli\|mono>`, optional `--type`, `--review-dir`, `--review-id`, `--code-root`, `--code-max-bytes`, `--code-max-candidates`; writes the review JSON/Markdown whose copy proposals carry evidence built from the classified scan snapshot. |
 | Copy proposal `copyEvidence` | `{ sourceDigest, outputDigest, expectedDestinationDigest }` (optional for legacy artifacts): SHA-256 hex of the classified source snapshot, of the rendered output bytes (trailing-newline normalized plus the `supported-modes` annotation on mode-specific candidates), and of the reviewed destination content (`null` when absent). Source contents are never persisted. |
 | `converge apply` | `--review <review.json> --approve <candidate-id[,candidate-id]>`; requires a matching `targetRoot`. Legacy or stale evidence (source changed, rendered output differs, destination changed, or non-canonical destination) blocks that candidate with exit 2 and a diagnostic naming the candidate and the `converge scan` rescan action; independent approvals still apply. A destination already equal to the approved output is an idempotent skip with unchanged bytes. |
-| Canonical copy destinations | `.claude/skills/<name>/SKILL.md`, `.claude/commands/<name>.md`, `.claude/imported-configs/<name>.md`; review and apply resolve the same canonical destination inside the target root. |
+| Canonical copy destinations | `.claude/skills/<name>/SKILL.md`, `.claude/commands/<name>.md`, `.claude/imported-configs/<name>.md`. Apply requires a source inside the reviewed project and a canonical path matching the candidate's proposed change. Existing destination files must be regular files with directory parents. |
 
 ## Toolchain and dependency surfaces
 

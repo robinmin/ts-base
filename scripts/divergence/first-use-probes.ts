@@ -74,17 +74,18 @@ export async function verifyPackedLibConsumer(projectRoot: string): Promise<void
         const tarball = (await readdir(packDir)).find((name) => name.endsWith('.tgz'));
         if (!tarball) probeError('bun pm pack produced no tarball');
 
-        const installedDir = join(consumerDir, 'node_modules', pkg.name);
-        await mkdir(installedDir, { recursive: true });
-        const extract = await $`tar -xzf ${join(packDir, tarball)} -C ${installedDir} --strip-components=1`
-            .quiet()
-            .nothrow();
-        if (extract.exitCode !== 0) probeError(`tar extract failed: ${extract.stderr.toString()}`);
-
         await writeFile(
             join(consumerDir, 'package.json'),
-            `${JSON.stringify({ name: 'lib-consumer', private: true, type: 'module' }, null, 2)}\n`,
+            JSON.stringify({
+                name: 'lib-consumer',
+                private: true,
+                type: 'module',
+                dependencies: { [pkg.name]: `file:../pack/${tarball}` },
+            }),
         );
+        const install = await $`bun install --prefer-offline`.cwd(consumerDir).quiet().nothrow();
+        if (install.exitCode !== 0)
+            probeError(`packed consumer install failed:\n${install.stdout.toString()}${install.stderr.toString()}`);
         await writeFile(
             join(consumerDir, 'tsconfig.json'),
             `${JSON.stringify(

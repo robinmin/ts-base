@@ -38,7 +38,9 @@ type CleanupFlags = { noDb: boolean; noConfig: boolean };
 
 /** Injected hooks for deterministic promotion tests. */
 export interface PromotionHooks {
-    /** Runs before each publish operation; throwing exercises the rollback path. */
+    /** Runs after staging and before the live tree is checked for edits. */
+    beforeCommit?: () => void | Promise<void>;
+    /** Runs before publishing a path, after backing up the original for writes. */
     beforePublish?: (path: string, kind: PublishKind) => void | Promise<void>;
 }
 
@@ -50,6 +52,8 @@ class SetupError extends Error {
         this.name = 'SetupError';
     }
 }
+
+class SetupRecoveryError extends Error {}
 
 // Native directories never participate in promotion; keep them out of the staging copy
 // and the publish diff so build output and VCS state stay untouched.
@@ -509,12 +513,16 @@ async function publishStagedTree(
     workRoot: string,
     targetRoot: string,
     backupRoot: string,
+    original: TreeSnapshot,
     hooks?: PromotionHooks,
 ): Promise<void> {
     const current = await snapshotTree(targetRoot);
+    if (current.dirs.size !== original.dirs.size || planPublish(original, current).length > 0) {
+        throw new SetupError('Project changed during setup. Review the changes and run setup again.');
+    }
     const staged = await snapshotTree(workRoot);
     const ops = planPublish(current, staged);
-    const applied: Array<{ op: PublishOp; backupPath?: string; existed: boolean }> = [];
+    const applied: Array<{ op: PublishOp; backupPath?: string }> = [];
     const createdDirs: string[] = [];
 
     async function ensureParents(rel: string): Promise<void> {
@@ -531,13 +539,13 @@ async function publishStagedTree(
 
     try {
         for (const op of ops) {
-            await hooks?.beforePublish?.(op.rel, op.kind);
             const dest = join(targetRoot, op.rel);
             if (op.kind !== 'write') {
+                await hooks?.beforePublish?.(op.rel, op.kind);
                 const backup = join(backupRoot, op.rel);
                 await mkdir(dirname(backup), { recursive: true });
                 await rename(dest, backup);
-                applied.push({ op, backupPath: backup, existed: true });
+                applied.push({ op, backupPath: backup });
                 continue;
             }
             const existed = await lstat(dest).then(
@@ -550,21 +558,32 @@ async function publishStagedTree(
                 await mkdir(dirname(backupPath), { recursive: true });
                 await rename(dest, backupPath);
             }
+            applied.push({ op, backupPath });
+            await hooks?.beforePublish?.(op.rel, op.kind);
             await ensureParents(op.rel);
             await copyEntry(join(workRoot, op.rel), dest);
-            applied.push({ op, backupPath, existed });
         }
     } catch (error) {
-        for (const item of [...applied].reverse()) {
-            const dest = join(targetRoot, item.op.rel);
-            await rm(dest, { recursive: true, force: true });
-            if (item.backupPath) {
-                await mkdir(dirname(dest), { recursive: true });
-                await rename(item.backupPath, dest);
+        const recoveryErrors = [];
+        for (const item of applied.reverse()) {
+            try {
+                const dest = join(targetRoot, item.op.rel);
+                await rm(dest, { recursive: true, force: true });
+                if (item.backupPath) {
+                    await mkdir(dirname(dest), { recursive: true });
+                    await rename(item.backupPath, dest);
+                }
+            } catch (recoveryError) {
+                recoveryErrors.push(recoveryError);
             }
         }
         for (const dir of [...createdDirs].reverse()) {
             await rmdir(join(targetRoot, dir)).catch(() => {});
+        }
+        if (recoveryErrors.length > 0) {
+            throw new SetupRecoveryError(`Setup recovery failed. Remaining backups are in ${backupRoot}`, {
+                cause: new AggregateError([error, ...recoveryErrors]),
+            });
         }
         throw error;
     }
@@ -727,13 +746,19 @@ async function promoteProject(
     const staging = await mkdtemp(join(dirname(projectRoot), `.${basename(projectRoot)}-setup-stage-`));
     const workRoot = join(staging, 'work');
     const backupRoot = join(staging, 'backup');
+    let keepBackups = false;
     try {
         await copyStagedTree(projectRoot, workRoot);
+        const original = await snapshotTree(workRoot);
         await promoteStagedProject(workRoot, mode, scope, flags, flatPkg);
         await finalizePromotedProject(workRoot, mode);
-        await publishStagedTree(workRoot, projectRoot, backupRoot, hooks);
+        await hooks?.beforeCommit?.();
+        await publishStagedTree(workRoot, projectRoot, backupRoot, original, hooks);
+    } catch (error) {
+        keepBackups = error instanceof SetupRecoveryError;
+        throw error;
     } finally {
-        await rm(staging, { recursive: true, force: true });
+        if (!keepBackups) await rm(staging, { recursive: true, force: true });
     }
 }
 

@@ -917,18 +917,34 @@ describe('promotion preflight and recovery', () => {
         expect(await snapshotFixture(root)).toBe(before);
     });
 
+    it('preserves a project edit made after staging starts', async () => {
+        const root = await appFixture();
+        const expected = 'new user work\n';
+
+        const code = await runSetupDirect('app', { noDb: false, noConfig: false }, root, {
+            beforeCommit: () => writeFile(join(root, 'AGENTS.md'), expected),
+        });
+
+        expect(code).toBe(1);
+        expect(await Bun.file(join(root, 'AGENTS.md')).text()).toBe(expected);
+        expect(await Bun.file(join(root, 'src-app', 'package.json')).exists()).toBe(true);
+    });
+
     it('restores the fixture after an injected mid-apply failure and succeeds on retry', async () => {
         const root = await appFixture();
         const before = await snapshotFixture(root);
 
+        let originalWasBackedUp = false;
         const failed = await runSetupDirect('app', { noDb: false, noConfig: false }, root, {
-            beforePublish: (rel) => {
+            beforePublish: async (rel) => {
                 if (rel === 'package.json') {
+                    originalWasBackedUp = !(await Bun.file(join(root, rel)).exists());
                     throw new Error('injected publish failure');
                 }
             },
         });
         expect(failed).toBe(1);
+        expect(originalWasBackedUp).toBe(true);
         expect(await snapshotFixture(root)).toBe(before);
         expect(await stagingLeftovers(root)).toEqual([]);
 

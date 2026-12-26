@@ -4,6 +4,11 @@ import type { GeneratedProjectAction } from './test-setup';
 
 type AssertNoMatches = (tmp: string, pattern: string, globs: string[], message: string) => Promise<void>;
 
+/** Copy template inputs without the live Spur database or workflow artifacts. */
+export async function copyTemplate(source: string, target: string): Promise<void> {
+    await $`rsync -a --exclude node_modules --exclude .git --exclude .coverage --exclude dist --exclude '/.spur/spur.*' --exclude '/.spur/run/' ${source}/ ${target}/`.quiet();
+}
+
 /** Execute one generated-project action. Loaded only by the explicit integration path. */
 export async function executeGeneratedProjectAction(
     action: GeneratedProjectAction,
@@ -15,7 +20,7 @@ export async function executeGeneratedProjectAction(
     const sh = $.env({ ...getEnvVars(), PROTO_TRUSTED_PATHS: projectRoot });
     switch (action.kind) {
         case 'sync':
-            await $`rsync -a --exclude node_modules --exclude .git --exclude .coverage --exclude dist ${action.projectRoot}/ ${projectRoot}/`.quiet();
+            await copyTemplate(action.projectRoot, projectRoot);
             return;
         case 'git-init':
             await sh`git init -q`.cwd(projectRoot).quiet();

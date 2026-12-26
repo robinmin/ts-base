@@ -36,6 +36,8 @@ generated single-mode project
 
 `scripts/divergence/setup.ts` selects a mode, preflights every setup-owned source input and destination collision before touching a live path, prepares the promoted tree in a sibling staging directory, and publishes the path-level diff onto the project root with reverse-order restoration on a recoverable failure. It swaps the mode-specific agent contract and ADR into place, moves workflows, removes unused scaffolds, and deletes template-only setup scripts. All four modes promote a workspace layout; library mode publishes the single `packages/lib` package. The selected scaffold's `bun.lock` is transformed (`promoteLockfile` over `Bun.JSONC.parse`): workspace names, workspace dependency keys and workspace locators are rewritten for the project scope, and app `--no-config` drops the `packages/config` workspace with its dependency edge and locator, while external package resolutions and integrity metadata stay unchanged so the first `bun install --frozen-lockfile` succeeds. See ADR-007.
 
+Setup checks the live tree against the staging baseline before publishing and journals each replacement before writing it. If restoration fails, setup retains the remaining backups in the sibling staging directory and reports their path.
+
 ## Convergence Flow
 
 ```text
