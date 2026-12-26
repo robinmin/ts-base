@@ -54,6 +54,29 @@ function copyCandidate(review: CapabilityReview, id: string): CopyCandidate {
 }
 
 describe('apply module', () => {
+    it('blocks a source outside the reviewed project', async () => {
+        const { target, review } = await copyFixture();
+        const candidate = copyCandidate(review, 'skill:.claude:skills:generic:SKILL.md');
+        const outsideSource = join(target, 'unrelated.md');
+        await write(outsideSource, await readFile(candidate.sourcePath, 'utf8'));
+        candidate.sourcePath = outsideSource;
+
+        const result = await applyApprovedCandidates(review, [candidate.id]);
+        expect(result.blocked).toEqual([candidate.id]);
+        expect(await Bun.file(candidate.destinationPath).exists()).toBe(false);
+    });
+
+    it('blocks a directory at the destination and continues with other approvals', async () => {
+        const { review } = await copyFixture();
+        const skill = copyCandidate(review, 'skill:.claude:skills:generic:SKILL.md');
+        const command = copyCandidate(review, 'command:.claude:commands:do-work.md');
+        await mkdir(skill.destinationPath, { recursive: true });
+
+        const result = await applyApprovedCandidates(review, [skill.id, command.id]);
+        expect(result.blocked).toEqual([skill.id]);
+        expect(result.applied).toEqual([command.id]);
+    });
+
     it('exports applyApprovedCandidates', () => {
         expect(applyApprovedCandidates).toBeFunction();
     });
@@ -153,6 +176,16 @@ describe('apply module', () => {
         expect(await Bun.file(join(target, '.claude/skills/generic/SKILL.md')).exists()).toBe(false);
         expect(result.diagnostics?.join('\n')).toContain('legacy');
         expect(result.diagnostics?.join('\n')).toContain('converge scan');
+    });
+
+    it('rejects a different valid skill path when the proposal still names the original', async () => {
+        const { target, review } = await copyFixture();
+        const skill = copyCandidate(review, 'skill:.claude:skills:generic:SKILL.md');
+        skill.destinationPath = join(target, '.claude/skills/renamed/SKILL.md');
+
+        const result = await applyApprovedCandidates(review, [skill.id]);
+        expect(result.blocked).toEqual([skill.id]);
+        expect(await Bun.file(skill.destinationPath).exists()).toBe(false);
     });
 
     it('blocks a proposal whose canonical destination differs from its reviewed destination', async () => {

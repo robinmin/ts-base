@@ -1,11 +1,34 @@
+import { lstatSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { wireAgentSkillsSymlink } from './capabilities';
 import { BLOCKED_CLASSIFICATIONS, classifyCandidate } from './classify';
-import { canonicalDestination, ensureParentDirectory } from './paths';
+import { canonicalDestination, ensureParentDirectory, isSymlinkInside } from './paths';
 import { digestText, renderCopyOutput } from './review';
 import type { ApplyResult, CapabilityCandidate, CapabilityReview, CopyCandidate } from './types';
 import { isCopyCandidate } from './types';
 
 const RESCAN_HINT = 'rerun `converge scan` and re-approve the candidate';
+
+function isRegularDestination(root: string, destination: string): boolean {
+    const targetRoot = resolve(root);
+    try {
+        for (let path = destination; path !== targetRoot; path = dirname(path)) {
+            const entry = lstatSync(path, { throwIfNoEntry: false });
+            if (entry && !(path === destination ? entry.isFile() : entry.isDirectory())) return false;
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function readReviewedSource(root: string, path: string): Promise<string | null> {
+    try {
+        return (await isSymlinkInside(root, path)) ? await Bun.file(path).text() : null;
+    } catch {
+        return null;
+    }
+}
 
 function canApply(candidate: CapabilityCandidate, review: CapabilityReview): candidate is CopyCandidate {
     if (!isCopyCandidate(candidate)) {
@@ -27,6 +50,9 @@ function canApply(candidate: CapabilityCandidate, review: CapabilityReview): can
  */
 export async function applyApprovedCandidates(review: CapabilityReview, approvedIds: string[]): Promise<ApplyResult> {
     const approved = new Set(approvedIds);
+    const reviewedDestinations = new Map(
+        review.proposedChanges.map((change) => [change.candidateId, change.destinationPath]),
+    );
     const result: ApplyResult = { applied: [], skipped: [], blocked: [] };
     const diagnostics: string[] = [];
 
@@ -58,18 +84,16 @@ export async function applyApprovedCandidates(review: CapabilityReview, approved
             blockStale(candidate.id, 'canonical destination is invalid for this candidate type');
             continue;
         }
-        if (candidate.destinationPath !== destination) {
+        if (candidate.destinationPath !== destination || reviewedDestinations.get(candidate.id) !== destination) {
             blockStale(candidate.id, 'canonical destination differs from the reviewed destination');
             continue;
         }
 
         // Source snapshot must match the reviewed snapshot; reclassify from it so edits
         // between scan and apply cannot bypass the blocklist.
-        const content = await Bun.file(candidate.sourcePath)
-            .text()
-            .catch(() => null);
+        const content = await readReviewedSource(review.sourceProject, candidate.sourcePath);
         if (content === null) {
-            blockStale(candidate.id, 'source snapshot is unreadable');
+            blockStale(candidate.id, 'source snapshot is unreadable or outside the source project');
             continue;
         }
         if (digestText(content) !== evidence.sourceDigest) {
@@ -95,6 +119,10 @@ export async function applyApprovedCandidates(review: CapabilityReview, approved
             continue;
         }
 
+        if (!isRegularDestination(review.targetRoot, destination)) {
+            blockStale(candidate.id, 'destination is not a regular project file');
+            continue;
+        }
         const destinationFile = Bun.file(destination);
         const existing = (await destinationFile.exists()) ? await destinationFile.text() : null;
         if (existing === output) {
@@ -108,6 +136,11 @@ export async function applyApprovedCandidates(review: CapabilityReview, approved
             continue;
         }
 
+        await ensureParentDirectory(destination);
+        if (!isRegularDestination(review.targetRoot, destination)) {
+            blockStale(candidate.id, 'destination is no longer a regular project file');
+            continue;
+        }
         // Recheck destination identity immediately before publishing.
         const recheck = (await destinationFile.exists()) ? await destinationFile.text() : null;
         if (recheck === output) {
@@ -120,7 +153,6 @@ export async function applyApprovedCandidates(review: CapabilityReview, approved
             continue;
         }
 
-        await ensureParentDirectory(destination);
         await Bun.write(destination, output);
         result.applied.push(candidate.id);
     }
