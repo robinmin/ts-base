@@ -24,6 +24,8 @@
         "zod": "^4.6.7"
     },
     "scripts": {
+        "bump-ver": "spur builder bump-ver my-project",
+        "drop-tags": "spur builder drop-tags my-project",
         "hooks:install": "lefthook install",
         "dev": "bun run --if-present --filter './apps/*' --filter './packages/*' dev",
         "build": "bun run --if-present --filter './apps/*' --filter './packages/*' build",

@@ -88,6 +88,8 @@ Never introduce a new runtime, package manager, linter, or formatter without exp
 ## Commands
 
 ```bash
+bun run bump-ver <version>  # commit and tag a ts-base version bump
+bun run drop-tags <version> # delete the local release tag for that package
 bun run lint       # biome check + tsc --noEmit  (the gate)
 bun run typecheck  # tsc --noEmit only
 bun run format     # biome check --write          (autofix)

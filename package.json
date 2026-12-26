@@ -6,6 +6,8 @@
     "packageManager": "bun@1.5.0",
     "license": "Apache-2.0",
     "scripts": {
+        "bump-ver": "spur builder bump-ver ts-base",
+        "drop-tags": "spur builder drop-tags ts-base",
         "setup": "bun run scripts/ts-base.ts setup",
         "clean": "bun run scripts/ts-base.ts clean",
         "prepare": "lefthook install",

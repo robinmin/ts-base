@@ -2,7 +2,7 @@
 doc: 04_DESIGN
 owns: SURFACE — concrete shapes: every CLI command, flag, config key, env var, table, DTO
 authority: derived
-version: 1.4.0
+version: 1.5.0
 derived_from: [00_ADR, 01_PRD]
 owner: maintainers
 updated_at: 2026-12-26
@@ -12,6 +12,12 @@ sync: [T3]
 ---
 
 # Design
+
+## Shared release scripts
+
+The template and all four generated roots expose `bun run bump-ver <version>` and `bun run drop-tags <version>`. The template targets `ts-base`. In generated projects, replace `my-project` in both scripts with the Spur builder package ID before use. The first command commits and tags the version bump. The second deletes the local release tag.
+
+For generated libraries, let Release Please manage releases from Conventional Commits. Use the manual scripts only for a separately managed release or local tag cleanup. Before a manual release, reconcile `packages/lib/package.json`, `jsr.json`, and `.release-please-manifest.json` and check for an existing release PR or tag.
 
 ## Root test command surface
 

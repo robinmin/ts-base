@@ -12,6 +12,8 @@
         "typescript": "~7.1.2"
     },
     "scripts": {
+        "bump-ver": "spur builder bump-ver my-project",
+        "drop-tags": "spur builder drop-tags my-project",
         "hooks:install": "lefthook install",
         "dev": "bun run --if-present --filter './packages/*' dev",
         "build": "bun run --if-present --filter './packages/*' build",

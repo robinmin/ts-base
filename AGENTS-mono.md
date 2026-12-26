@@ -82,6 +82,8 @@ touches a command/config/schema keeps `04_DESIGN.md` in sync in the **same commi
 ## Commands
 
 ```bash
+bun run bump-ver <version>  # configure the Spur package ID first (docs/04_DESIGN.md)
+bun run drop-tags <version> # delete the local release tag for that package
 bun run lint       # biome check + Bun workspace typecheck  (the gate)
 bun run hooks:install # wire Lefthook git hooks explicitly
 bun run format     # biome check --write                (autofix)
