@@ -12,12 +12,7 @@ export type CandidateTypeFilter = CandidateKind | 'skills' | 'commands' | 'confi
 
 /** Safety and ownership classification for a discovered candidate. */
 export type Classification =
-    | 'generic'
-    | 'mode-specific'
-    | 'ts-libs-candidate'
-    | 'project-specific'
-    | 'sensitive'
-    | 'unknown';
+    'generic' | 'mode-specific' | 'ts-libs-candidate' | 'project-specific' | 'sensitive' | 'unknown';
 
 /** A candidate as discovered, before classification. */
 interface RawCandidateBase {

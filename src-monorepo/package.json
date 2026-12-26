@@ -2,7 +2,7 @@
     "name": "@SCOPE/root",
     "type": "module",
     "private": true,
-    "packageManager": "bun@1.4.4",
+    "packageManager": "bun@1.5.0",
     "workspaces": [
         "apps/*",
         "packages/*"
@@ -27,8 +27,8 @@
         "check:full": "bun run lint && bun run test:full"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.6",
-        "@types/bun": "1.4.4",
-        "typescript": "~7.0.2"
+        "@biomejs/biome": "2.6.12",
+        "@types/bun": "1.5.0",
+        "typescript": "~7.1.2"
     }
 }

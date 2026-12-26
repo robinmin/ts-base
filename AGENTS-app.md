@@ -7,9 +7,9 @@ Guidance for AI coding agents working in this repository. `CLAUDE.md` and `GEMIN
 Bun + TypeScript + Biome application. Workspace-based monorepo layout — `apps/app/` is the server, `packages/config/` and `packages/utils/` are shared packages, `tooling/` holds shared config.
 
 - **Runtime:** `Bun.serve` HTTP server. Prefer `bun:*` APIs over `node:*` unless Bun lacks the API.
-- **Package manager / test runner:** Bun `1.4.4`. No npm/pnpm/yarn.
-- **Language / compiler:** TypeScript `~7.0.2`, strict mode.
-- **Lint + format:** Biome `2.6.6`. No ESLint, no Prettier.
+- **Package manager / test runner:** Bun `1.5.0`. No npm/pnpm/yarn.
+- **Language / compiler:** TypeScript `~7.1.2`, strict mode.
+- **Lint + format:** Biome `2.6.12`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
 - **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
 

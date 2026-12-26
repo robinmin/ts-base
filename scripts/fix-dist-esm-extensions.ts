@@ -17,7 +17,7 @@ async function fixDistRoot(root: string): Promise<void> {
     const files = await walk(root);
     const emittedFiles = new Set(files.map((file) => toPosix(relative(root, file))));
 
-    for (const file of files.filter((path) => path.endsWith('.js'))) {
+    for (const file of files.filter((path) => path.endsWith('.js') || path.endsWith('.d.ts'))) {
         const original = await readFile(file, 'utf-8');
         const next = rewriteSpecifiers(original, (specifier) => resolveSpecifier(root, file, specifier, emittedFiles));
 

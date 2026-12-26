@@ -9,9 +9,9 @@ The repository has two flows:
 
 ## Stack
 
-- **Bun 1.4.4** — runtime, package manager, and test runner
-- **TypeScript 7.0.2** — ESNext, strict mode
-- **Biome 2.6.6** — linter and formatter
+- **Bun 1.5.0** — runtime, package manager, and test runner
+- **TypeScript 7.1.2** — ESNext, strict mode
+- **Biome 2.6.12** — linter and formatter
 - **Lefthook** — Git hooks
 - **Cocogitto** — conventional commits
 - **proto** — pinned tool versions via `.prototools`
@@ -88,13 +88,13 @@ The `package.json` scripts are shortcuts to these subcommands:
 
 ### Divergence subcommands
 
-**`setup`** — Templates a new project from the selected mode scaffold. Accepts `--mode=<mode>` (interactive prompt if omitted), `--no-db` (skip database deps), `--no-config` (skip config + use minimal app entry).
+**`setup`** — Promotes the selected scaffold. Accepts `--mode=<mode>` and prompts when omitted. App mode also accepts `--no-db` to remove the database example and its test, and `--no-config` to use the minimal app entry.
 
-**`clean`** — Removes generated caches from template scaffolds (node_modules, dist, .coverage).
+**`clean`** — Removes CLI and monorepo scaffold `node_modules` and the template's root `dist` and `.coverage` directories. Scaffold lockfiles are preserved.
 
 **`test-setup`** — End-to-end smoke test: copies the repo to a temp directory, runs setup + install + check for each specified mode. Defaults to all modes.
 
-**`ensure-scaffold-installs`** — Run by `pretest` before the test suite. Installs workspace deps in `src-app/`, `src-cli/`, and `src-monorepo/` and creates `@SCOPE/*` → `../../packages/*` symlinks in `node_modules/`.
+**`ensure-scaffold-installs`** — Creates local `@SCOPE/*` workspace symlinks. The integration command also installs scaffold dependencies. On a clean checkout, run `bun install --frozen-lockfile` and then `bun run test:integration` before using the default test lane.
 
 ### Convergence workflow
 
