@@ -4,7 +4,7 @@ name: Verify packed library and monorepo first-use contracts
 status: done
 template: standard
 created_at: 2026-12-26T06:40:18.411Z
-updated_at: "2026-12-26T19:12:13.096Z"
+updated_at: "2026-12-26T19:54:40.467Z"
 priority: P2
 
 estimate_hours: 5
@@ -79,14 +79,14 @@ Goal: verify the generated lib's packed consumer contract and the monorepo's Vit
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| R1 | MET | bun run spur-check (PASS) |
-| R2 | MET | bun run spur-check (PASS) |
+| R1 | MET | ${spurBin:-spur} self exec check (PASS) |
+| R2 | MET | ${spurBin:-spur} self exec check (PASS) |
 
 | Acceptance Criteria | Status | Evidence Type | Evidence |
 |---------------------|--------|---------------|----------|
-| AC1 | MET | command | bun run spur-check (PASS) |
-| AC2 | MET | command | bun run spur-check (PASS) |
-| AC3 | MET | command | bun run spur-check (PASS) |
+| AC1 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC2 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC3 | MET | command | ${spurBin:-spur} self exec check (PASS) |
 - Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review

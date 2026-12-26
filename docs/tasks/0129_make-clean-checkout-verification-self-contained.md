@@ -4,7 +4,7 @@ name: Make clean checkout verification self-contained
 status: done
 template: standard
 created_at: 2026-12-26T06:40:18.408Z
-updated_at: "2026-12-26T08:42:37.144Z"
+updated_at: "2026-12-26T19:54:07.065Z"
 priority: P1
 
 estimate_hours: 3
@@ -78,14 +78,14 @@ Goal: make a tracked-files-only template checkout self-sufficient through one bo
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| R1 | MET | bun run spur-check (PASS) |
-| R2 | MET | bun run spur-check (PASS) |
+| R1 | MET | ${spurBin:-spur} self exec check (PASS) |
+| R2 | MET | ${spurBin:-spur} self exec check (PASS) |
 
 | Acceptance Criteria | Status | Evidence Type | Evidence |
 |---------------------|--------|---------------|----------|
-| AC1 | MET | command | bun run spur-check (PASS) |
-| AC2 | MET | command | bun run spur-check (PASS) |
-| AC3 | MET | command | bun run spur-check (PASS) |
+| AC1 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC2 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC3 | MET | command | ${spurBin:-spur} self exec check (PASS) |
 - Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review

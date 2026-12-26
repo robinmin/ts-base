@@ -4,7 +4,7 @@ name: Make scaffold promotion recoverable and reproducible
 status: done
 template: standard
 created_at: 2026-12-26T06:40:18.411Z
-updated_at: "2026-12-26T19:01:05.634Z"
+updated_at: "2026-12-26T19:54:36.415Z"
 priority: P2
 
 estimate_hours: 10
@@ -91,15 +91,15 @@ Goal: make scaffold promotion recoverable, reproducible and first-install ready.
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| R1 | MET | bun run spur-check (PASS) |
-| R2 | MET | bun run spur-check (PASS) |
-| R3 | MET | bun run spur-check (PASS) |
+| R1 | MET | ${spurBin:-spur} self exec check (PASS) |
+| R2 | MET | ${spurBin:-spur} self exec check (PASS) |
+| R3 | MET | ${spurBin:-spur} self exec check (PASS) |
 
 | Acceptance Criteria | Status | Evidence Type | Evidence |
 |---------------------|--------|---------------|----------|
-| AC1 | MET | command | bun run spur-check (PASS) |
-| AC2 | MET | command | bun run spur-check (PASS) |
-| AC3 | MET | command | bun run spur-check (PASS) |
+| AC1 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC2 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC3 | MET | command | ${spurBin:-spur} self exec check (PASS) |
 - Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review

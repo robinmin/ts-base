@@ -4,7 +4,7 @@ name: Make generated CI and release workflows usable on a fresh runner
 status: done
 template: standard
 created_at: 2026-12-26T06:40:18.410Z
-updated_at: "2026-12-26T18:47:17.954Z"
+updated_at: "2026-12-26T19:54:32.206Z"
 priority: P1
 
 estimate_hours: 5
@@ -85,15 +85,15 @@ Goal: generated manifests and CI run on a fresh Bun-only runner, and the library
 
 | Requirement | Status | Evidence |
 |-------------|--------|----------|
-| R1 | MET | bun run spur-check (PASS) |
-| R2 | MET | bun run spur-check (PASS) |
-| R3 | MET | bun run spur-check (PASS) |
+| R1 | MET | ${spurBin:-spur} self exec check (PASS) |
+| R2 | MET | ${spurBin:-spur} self exec check (PASS) |
+| R3 | MET | ${spurBin:-spur} self exec check (PASS) |
 
 | Acceptance Criteria | Status | Evidence Type | Evidence |
 |---------------------|--------|---------------|----------|
-| AC1 | MET | command | bun run spur-check (PASS) |
-| AC2 | MET | command | bun run spur-check (PASS) |
-| AC3 | MET | command | bun run spur-check (PASS) |
+| AC1 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC2 | MET | command | ${spurBin:-spur} self exec check (PASS) |
+| AC3 | MET | command | ${spurBin:-spur} self exec check (PASS) |
 - Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review
@@ -104,7 +104,7 @@ Goal: generated manifests and CI run on a fresh Bun-only runner, and the library
 
 | Priority | Dimension | Location | Finding |
 |----------|-----------|----------|----------|
-| P4 | — | — | No findings (verify verdict PASS) |
+| P4 | setup-bun registry-url is supported but deprecated; workflow authorization needed for edit | — | .github/workflows-lib/release-please.yml:37 |
 
 ### References
 
