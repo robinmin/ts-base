@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { logger } from '../lib/logger';
-import { runSetupDirect } from './setup';
 
 const ALL_MODES = ['app', 'lib', 'cli', 'mono'] as const;
 
@@ -108,7 +107,7 @@ async function executeGeneratedProjectAction(
 ): Promise<string | undefined> {
     if (executor) return executor(action, projectRoot);
     const { executeGeneratedProjectAction } = await import('./test-setup-executor');
-    return executeGeneratedProjectAction(action, projectRoot, assertNoMatches, runSetupDirect);
+    return executeGeneratedProjectAction(action, projectRoot, assertNoMatches);
 }
 
 /** Verify a freshly promoted monorepo through the complete generated-project gate. */

@@ -2,7 +2,6 @@ name: release-please
 
 on:
     push:
-        branches: [master]
     workflow_dispatch:
 
 permissions:
@@ -16,12 +15,13 @@ concurrency:
 
 jobs:
     release-please:
+        if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
         runs-on: ubuntu-latest
         outputs:
             release_created: ${{ steps.rp.outputs['packages/lib--release_created'] }}
         steps:
             - id: rp
-              uses: googleapis/release-please-action@v4
+              uses: googleapis/release-please-action@v5.0.4
               with:
                   config-file: release-please-config.json
 
@@ -30,16 +30,17 @@ jobs:
         if: needs.release-please.outputs.release_created == 'true'
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7.0.1
 
-            - uses: oven-sh/setup-bun@v2
+            - uses: oven-sh/setup-bun@v2.2.0
               with:
-                  bun-version: 1.4.4
                   registry-url: "https://registry.npmjs.org"
 
             - run: bun install --frozen-lockfile
 
             - run: bun run build
+
+            - run: bun run smoke:dist
 
             - run: bun run test
 

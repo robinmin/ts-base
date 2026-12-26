@@ -11,7 +11,7 @@ Bun + TypeScript + Biome application. Workspace-based monorepo layout — `apps/
 - **Language / compiler:** TypeScript `~7.1.2`, strict mode.
 - **Lint + format:** Biome `2.6.12`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
-- **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
+- **Git hooks:** Lefthook — run `bun run hooks:install` after `bun install` to wire them. **Conventional commits:** cocogitto (`cog`).
 
 Never introduce a new runtime, package manager, linter, or formatter.
 
@@ -65,6 +65,7 @@ touches a command/config/schema keeps `04_DESIGN.md` in sync in the **same commi
 
 ```bash
 bun run lint       # biome check + tsc --noEmit  (the gate)
+bun run hooks:install # wire Lefthook git hooks explicitly
 bun run typecheck  # tsc --noEmit only
 bun run format     # biome check --write          (autofix)
 bun run autofix    # format then type-check

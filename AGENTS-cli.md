@@ -21,7 +21,7 @@ Workspaces reference each other by the project scope (`@<scope>/*`), set during 
 - **Language / compiler:** TypeScript `~7.1.2`, strict mode.
 - **Lint + format:** Biome `2.6.12`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
-- **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
+- **Git hooks:** Lefthook — run `bun run hooks:install` after `bun install` to wire them. **Conventional commits:** cocogitto (`cog`).
 
 Never introduce a new runtime, package manager, linter, or formatter.
 
@@ -76,6 +76,7 @@ touches a command/config/schema keeps `04_DESIGN.md` in sync in the **same commi
 
 ```bash
 bun run lint       # biome check + workspace typecheck  (the gate)
+bun run hooks:install # wire Lefthook git hooks explicitly
 bun run format     # biome check --write                (autofix)
 bun run autofix    # format then typecheck
 bun run test       # one universal coverage run across every workspace (dots)

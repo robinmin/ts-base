@@ -10,10 +10,11 @@ afterAll(() => {
 });
 
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runScaffoldInstall } from '../../../scripts/divergence/scaffold-install';
+import { getEnvVar, getEnvVars } from '../../../scripts/lib/env';
 
 const tmpRoots: string[] = [];
 
@@ -127,6 +128,66 @@ describe('runScaffoldInstall', () => {
         ).rejects.toThrow(
             `Failed to install scaffold dependencies in ${join(root, 'src-app')}; expected bun install --frozen-lockfile to succeed`,
         );
+    });
+
+    it('names the failing scaffold and stops before later scaffolds', async () => {
+        const root = await tempRoot();
+        await makeBothScaffolds(root);
+        const installs: string[] = [];
+
+        await expect(
+            runScaffoldInstall(root, {
+                installDependencies: true,
+                install: async (path) => {
+                    installs.push(path);
+                    if (path.endsWith('src-cli')) throw new Error('network down');
+                },
+            }),
+        ).rejects.toThrow(`Failed to install scaffold dependencies in ${join(root, 'src-cli')}`);
+        expect(installs).toEqual([join(root, 'src-app'), join(root, 'src-cli')]);
+    });
+
+    it('completes a retry after a failed install recovers', async () => {
+        const root = await tempRoot();
+        await makeBothScaffolds(root);
+        let healthy = false;
+        const install = async () => {
+            if (!healthy) throw new Error('cache miss');
+        };
+
+        await expect(runScaffoldInstall(root, { installDependencies: true, install })).rejects.toThrow();
+        healthy = true;
+
+        await runScaffoldInstall(root, { installDependencies: true, install });
+
+        const entries = await readdir(join(root, 'src-monorepo', 'node_modules', '@SCOPE'));
+        expect(entries.sort()).toEqual(['api', 'config', 'db', 'utils']);
+    });
+
+    it('spawns no package install in the default lane', async () => {
+        const root = await tempRoot();
+        await makeBothScaffolds(root);
+        const shimDir = join(root, 'shim');
+        const marker = join(root, 'install-invoked');
+        await mkdir(shimDir, { recursive: true });
+        const shim = join(shimDir, 'bun');
+        await writeFile(shim, `#!/bin/sh\necho "$@" > "${marker}"\nexit 1\n`);
+        await chmod(shim, 0o755);
+        const modulePath = join(import.meta.dir, '../../../scripts/divergence/scaffold-install');
+        const script = `import { runScaffoldInstall } from ${JSON.stringify(modulePath)}; await runScaffoldInstall(${JSON.stringify(root)});`;
+        const child = Bun.spawn([process.execPath, '-e', script], {
+            env: {
+                ...getEnvVars(),
+                PATH: `${shimDir}:${getEnvVar('PATH') ?? ''}`,
+                TS_BASE_TEST_INTEGRATION: '0',
+            },
+            stdout: 'pipe',
+            stderr: 'pipe',
+        });
+
+        expect(await child.exited).toBe(0);
+        expect(existsSync(marker)).toBe(false);
+        expect(existsSync(join(root, 'src-app', 'node_modules', '@SCOPE', 'utils'))).toBe(true);
     });
 
     it('uses frozen-lockfile installs for the explicit integration lane', async () => {

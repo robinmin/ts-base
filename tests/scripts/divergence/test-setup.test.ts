@@ -10,7 +10,7 @@ afterAll(() => {
     logger.silent = _silentWas;
 });
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { $ } from 'bun';
@@ -46,6 +46,28 @@ function integrationTest(name: string, body: () => void | Promise<void>, timeout
     if (!RUN_INTEGRATION_TESTS) return;
     registeredIntegrationCases.push(name);
     it(name, body, timeout);
+}
+
+/** Give a fixture the public `bun run setup` entry point and the real CLI modules it loads. */
+async function installRealSetupCli(root: string): Promise<void> {
+    const scriptsSource = join(import.meta.dir, '..', '..', '..', 'scripts');
+    await rm(join(root, 'scripts'), { recursive: true, force: true });
+    await cp(scriptsSource, join(root, 'scripts'), { recursive: true });
+    const pkgPath = join(root, 'package.json');
+    const pkg = JSON.parse(await readFile(pkgPath, 'utf-8')) as { scripts?: Record<string, string> };
+    pkg.scripts = { ...(pkg.scripts ?? {}), setup: 'bun run scripts/ts-base.ts setup' };
+    await writeFile(pkgPath, JSON.stringify(pkg, null, 2));
+}
+
+/** Minimal scaffold lockfile for a fixture workspace layout. */
+function fixtureLock(workspaces: Array<{ path: string; name: string }>): string {
+    const map: Record<string, unknown> = { '': { name: '@SCOPE/root' } };
+    const packages: Record<string, unknown> = {};
+    for (const workspace of workspaces) {
+        map[workspace.path] = { name: workspace.name };
+        packages[workspace.name] = [`${workspace.name}@workspace:${workspace.path}`];
+    }
+    return `${JSON.stringify({ lockfileVersion: 1, workspaces: map, packages }, null, 2)}\n`;
 }
 
 afterEach(async () => {
@@ -263,10 +285,31 @@ describe('createRealRunner', () => {
     integrationTest(
         'propagates a quality-gate failure from a generated minimal scaffold',
         async () => {
-            // Create a minimal app scaffold that runSetupDirect can process.
+            // Create a minimal app scaffold that the public setup command can promote.
             const scaffoldRoot = await tempDir();
-            await mkdir(join(scaffoldRoot, 'src-app'), { recursive: true });
-            await writeFile(join(scaffoldRoot, 'src-app', 'index.ts'), 'const invalid: string = 1;\n');
+            await mkdir(join(scaffoldRoot, 'src-app', 'apps', 'app', 'src'), { recursive: true });
+            await mkdir(join(scaffoldRoot, 'src-app', 'packages'), { recursive: true });
+            await mkdir(join(scaffoldRoot, 'src-app', 'tooling'), { recursive: true });
+            await writeFile(
+                join(scaffoldRoot, 'src-app', 'apps', 'app', 'src', 'index.ts'),
+                'const invalid: string = 1;\n',
+            );
+            await writeFile(
+                join(scaffoldRoot, 'src-app', 'apps', 'app', 'package.json'),
+                JSON.stringify({ name: '@SCOPE/app' }),
+            );
+            await writeFile(
+                join(scaffoldRoot, 'src-app', 'package.json'),
+                JSON.stringify({
+                    name: 'ws-root',
+                    workspaces: ['apps/*'],
+                    scripts: { format: "bun -e ''", lint: "bun -e 'process.exit(1)'" },
+                }),
+            );
+            await writeFile(
+                join(scaffoldRoot, 'src-app', 'bun.lock'),
+                fixtureLock([{ path: 'apps/app', name: '@SCOPE/app' }]),
+            );
             await mkdir(join(scaffoldRoot, 'src-lib'));
             await writeFile(join(scaffoldRoot, 'package.json'), JSON.stringify({ name: 'runner-test' }));
             // bun install's prepare hook needs lefthook. Copy the project's .prototools.
@@ -286,11 +329,8 @@ describe('createRealRunner', () => {
                 await writeFile(join(scaffoldRoot, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
             }
             await writeFile(join(scaffoldRoot, 'bun.lock'), '');
-            await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
-            for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
-                await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
-            }
             await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
+            await installRealSetupCli(scaffoldRoot);
             const runner = createRealRunner(scaffoldRoot);
             const work = await tempDir();
             await expect(runner('app', work)).rejects.toThrow();
@@ -322,7 +362,11 @@ describe('createRealRunner', () => {
             );
             await writeFile(
                 join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'package.json'),
-                JSON.stringify({ name: '@test/server' }),
+                JSON.stringify({ name: '@SCOPE/server' }),
+            );
+            await writeFile(
+                join(scaffoldRoot, 'src-monorepo', 'bun.lock'),
+                fixtureLock([{ path: 'apps/server', name: '@SCOPE/server' }]),
             );
             await writeFile(join(scaffoldRoot, 'src-monorepo', 'apps', 'server', 'src', 'index.ts'), 'export {};\n');
             await writeFile(join(scaffoldRoot, 'src-monorepo', 'tooling', 'typescript', 'base.json'), '{}');
@@ -346,12 +390,9 @@ describe('createRealRunner', () => {
                 await writeFile(join(scaffoldRoot, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
             }
             await writeFile(join(scaffoldRoot, 'bun.lock'), '');
-            await mkdir(join(scaffoldRoot, 'scripts'), { recursive: true });
-            for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
-                await writeFile(join(scaffoldRoot, 'scripts', s), `// ${s}\n`);
-            }
             await mkdir(join(scaffoldRoot, '.claude', 'skills', 'example'), { recursive: true });
             await writeFile(join(scaffoldRoot, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
+            await installRealSetupCli(scaffoldRoot);
             const runner = createRealRunner(scaffoldRoot);
             const work = await tempDir();
             await expect(runner('mono', work)).resolves.toBeUndefined();
@@ -398,6 +439,7 @@ describe('createRealRunner', () => {
             JSON.stringify({ 'packages/lib': '0.0.0' }),
         );
         await writeFile(join(root, 'src-lib', 'jsr.json'), JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }));
+        await writeFile(join(root, 'src-lib', 'bun.lock'), fixtureLock([{ path: 'packages/lib', name: '@SCOPE/lib' }]));
 
         for (const d of ['src-app', 'src-cli', 'src-monorepo']) {
             await mkdir(join(root, d));
@@ -419,20 +461,9 @@ describe('createRealRunner', () => {
         // Mirrors the real repo's `dist` entry: the build emits into packages/lib/dist after the
         // baseline commit, so without this the runner's final git-dirty check trips on it.
         await writeFile(join(root, '.gitignore'), 'node_modules\ndist\n');
-        await mkdir(join(root, 'scripts'), { recursive: true });
-        // promoteLibBuildScripts `mv`s the two build tools into packages/lib/scripts.
-        for (const s of [
-            'setup.ts',
-            'clean.ts',
-            'test-setup.ts',
-            'ensure-scaffold-installs.ts',
-            'fix-dist-esm-extensions.ts',
-            'smoke-dist-imports.ts',
-        ]) {
-            await writeFile(join(root, 'scripts', s), `// ${s}\n`);
-        }
         await mkdir(join(root, '.claude', 'skills', 'example'), { recursive: true });
         await writeFile(join(root, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
+        await installRealSetupCli(root);
         return root;
     }
 

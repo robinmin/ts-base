@@ -7,7 +7,7 @@
         "packages/*"
     ],
     "scripts": {
-        "prepare": "lefthook install",
+        "hooks:install": "lefthook install",
         "dev": "bun run --if-present --filter './packages/*' dev",
         "build": "bun run --if-present --filter './packages/*' build",
         "smoke:dist": "bun run --if-present --filter './packages/*' smoke:dist",

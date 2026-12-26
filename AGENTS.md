@@ -91,6 +91,7 @@ bun run lint       # biome check + tsc --noEmit  (the gate)
 bun run typecheck  # tsc --noEmit only
 bun run format     # biome check --write          (autofix)
 bun run autofix    # format then type-check
+bun run bootstrap  # frozen root install + frozen scaffold dependency installs
 bun run test       # bun test with coverage
 bun run test:integration # full suite + explicit scaffold installs/promotion tests
 bun run spur-check # lint + Spur pre-check + test + Spur post-check
@@ -113,7 +114,7 @@ If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--fo
 ## Testing
 
 - Tests live in `tests/` next to the code (`<workspace>/tests/*.test.ts` — e.g. `packages/lib/tests/`, `apps/app/tests/`), using `bun:test`.
-- `bun test` and `bun run test` are the hermetic default lane: pretest creates local workspace symlinks only, no `bun install` subprocess is spawned, and install-capable cases are not registered. `bun run test:integration` explicitly installs scaffold dependencies with frozen lockfiles and runs every network-backed promotion case; run it before merging scaffold-promotion changes and before tagging a release.
+- `bun test` and `bun run test` are the hermetic default lane: pretest creates local workspace symlinks only, no `bun install` subprocess is spawned, and install-capable cases are not registered. On a clean checkout, `bun run bootstrap` installs the root and every scaffold dependency graph with frozen lockfiles before the default lane runs. `bun run test:integration` explicitly installs scaffold dependencies with frozen lockfiles and runs every network-backed promotion case; run it before merging scaffold-promotion changes and before tagging a release.
 - Coverage target is **line ≥ 90% and function ≥ 90% per file** (`bunfig.toml`'s `coverageThreshold`); aggregate coverage is reported too. Bun 1.5.0 fails the suite when any measured file falls below either threshold.
 - Names describe behavior under a condition; assertions tie to the requirement, not the implementation. Inject dependencies (e.g. the RNG in `getRandomId`) to keep tests deterministic.
 

@@ -1,45 +1,92 @@
 import { join } from 'node:path';
+import { annotateSupportedModes } from './capabilities';
 import { BLOCKED_CLASSIFICATIONS } from './classify';
-import { ensureParentDirectory } from './paths';
+import { canonicalDestination, ensureParentDirectory } from './paths';
 import type {
     CapabilityCandidate,
     CapabilityReview,
     ConvergenceScanOptions,
     CopyCandidate,
+    CopyEvidence,
     ProposedChange,
 } from './types';
 import { isCopyCandidate } from './types';
 
-async function proposeChange(candidate: CopyCandidate): Promise<ProposedChange> {
+/** SHA-256 hex digest over UTF-8 text, the convergence digest convention. */
+export function digestText(text: string): string {
+    return new Bun.CryptoHasher('sha256').update(text).digest('hex');
+}
+
+/**
+ * Render the exact bytes apply writes for an approved copy candidate: trailing-newline
+ * normalization plus the `supported-modes` annotation for mode-specific candidates.
+ */
+export function renderCopyOutput(candidate: CopyCandidate, content: string): string {
+    const normalized = content.endsWith('\n') ? content : `${content}\n`;
+    return candidate.classification === 'mode-specific'
+        ? annotateSupportedModes(normalized, candidate.supportedModes)
+        : normalized;
+}
+
+interface CopyProposal {
+    candidateId: string;
+    change: ProposedChange;
+    evidence: CopyEvidence;
+}
+
+async function proposeChange(
+    options: ConvergenceScanOptions,
+    candidate: CopyCandidate,
+    sourceContents?: Map<string, string>,
+): Promise<CopyProposal> {
+    const destinationPath = canonicalDestination(options.targetRoot, candidate.type, candidate.destinationPath);
+    const source = sourceContents?.get(candidate.id) ?? (await Bun.file(candidate.sourcePath).text());
+    const output = renderCopyOutput(candidate, source);
+    const evidenceBase = {
+        sourceDigest: digestText(source),
+        outputDigest: digestText(output),
+    };
+
     if (BLOCKED_CLASSIFICATIONS.has(candidate.classification)) {
         return {
             candidateId: candidate.id,
-            action: 'skip',
-            destinationPath: candidate.destinationPath,
-            reason: candidate.rationale.join(' '),
+            change: {
+                candidateId: candidate.id,
+                action: 'skip',
+                destinationPath,
+                reason: candidate.rationale.join(' '),
+            },
+            evidence: { ...evidenceBase, expectedDestinationDigest: null },
         };
     }
 
-    const destination = Bun.file(candidate.destinationPath);
+    const destination = Bun.file(destinationPath);
     if (await destination.exists()) {
         const existing = await destination.text();
-        const source = await Bun.file(candidate.sourcePath).text();
-        const identical = existing.trimEnd() === source.trimEnd();
+        const identical = existing === output;
         return {
             candidateId: candidate.id,
-            action: identical ? 'skip' : 'update',
-            destinationPath: candidate.destinationPath,
-            reason: identical
-                ? 'Destination already matches source content.'
-                : 'Destination exists with different content; review the diff before approving.',
+            change: {
+                candidateId: candidate.id,
+                action: identical ? 'skip' : 'update',
+                destinationPath,
+                reason: identical
+                    ? 'Destination already matches approved output.'
+                    : 'Destination exists with different content; review the diff before approving.',
+            },
+            evidence: { ...evidenceBase, expectedDestinationDigest: digestText(existing) },
         };
     }
 
     return {
         candidateId: candidate.id,
-        action: 'create',
-        destinationPath: candidate.destinationPath,
-        reason: candidate.rationale.join(' '),
+        change: {
+            candidateId: candidate.id,
+            action: 'create',
+            destinationPath,
+            reason: candidate.rationale.join(' '),
+        },
+        evidence: { ...evidenceBase, expectedDestinationDigest: null },
     };
 }
 
@@ -47,12 +94,21 @@ async function proposeChange(candidate: CopyCandidate): Promise<ProposedChange> 
 export async function createReview(
     options: ConvergenceScanOptions,
     candidates: CapabilityCandidate[],
+    sourceContents?: Map<string, string>,
 ): Promise<CapabilityReview> {
     const sensitiveCode = candidates.filter(
         (candidate) => candidate.discoveryStrategy === 'review-only' && candidate.classification === 'sensitive',
     );
     const publicCandidates = candidates.filter((candidate) => !sensitiveCode.includes(candidate));
-    const proposedChanges = await Promise.all(publicCandidates.filter(isCopyCandidate).map(proposeChange));
+    const copyProposals = await Promise.all(
+        publicCandidates.filter(isCopyCandidate).map((candidate) => proposeChange(options, candidate, sourceContents)),
+    );
+    const evidenceById = new Map(copyProposals.map((proposal) => [proposal.candidateId, proposal.evidence]));
+    const reviewedCandidates = publicCandidates.map((candidate) => {
+        const evidence = evidenceById.get(candidate.id);
+        return isCopyCandidate(candidate) && evidence ? { ...candidate, copyEvidence: evidence } : candidate;
+    });
+    const proposedChanges = copyProposals.map((proposal) => proposal.change);
     const blocked = publicCandidates
         .filter((candidate) => BLOCKED_CLASSIFICATIONS.has(candidate.classification))
         .map((candidate) => ({
@@ -66,12 +122,12 @@ export async function createReview(
         targetRoot: options.targetRoot,
         targetMode: options.targetMode,
         createdAt: new Date().toISOString(),
-        candidates: publicCandidates,
+        candidates: reviewedCandidates,
         proposedChanges,
         blocked,
         redactions: { sensitiveCount: sensitiveCode.length },
         risks: blocked.map((entry) => `Blocked candidate ${entry.candidateId} (${entry.classification}).`),
-        openQuestions: publicCandidates
+        openQuestions: reviewedCandidates
             .filter((candidate) => candidate.classification === 'unknown')
             .map((candidate) => `Candidate ${candidate.id} requires manual review: ${candidate.rationale.join(' ')}`),
     };

@@ -39,6 +39,31 @@ export function candidateId(type: string, relativeSourcePath: string): string {
         .replaceAll('/', ':')}`;
 }
 
+/**
+ * Resolve a candidate destination to its canonical project-owned path for its copy type.
+ * Shared by review proposals and the apply write boundary so both judge the same path.
+ */
+export function canonicalDestination(targetRoot: string, type: CopyCandidateKind, destinationPath: string): string {
+    const resolvedBase = resolve(targetRoot);
+    const absolute = isAbsolute(destinationPath) ? resolve(destinationPath) : resolve(resolvedBase, destinationPath);
+    const rel = relative(resolvedBase, absolute);
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+        throw new Error(`Destination escapes target project: ${destinationPath}`);
+    }
+    const base =
+        type === 'skill' ? '.claude/skills' : type === 'command' ? '.claude/commands' : '.claude/imported-configs';
+    const relToBase = relative(resolve(resolvedBase, base), absolute);
+    const shapeOk =
+        relToBase !== '' &&
+        !relToBase.startsWith('..') &&
+        !isAbsolute(relToBase) &&
+        (type === 'skill' ? relToBase.endsWith('/SKILL.md') : relToBase.endsWith('.md'));
+    if (!shapeOk) {
+        throw new Error(`Destination is not canonical for ${type}: ${destinationPath}`);
+    }
+    return absolute;
+}
+
 /** Recursively create the parent directory for a file path. */
 export async function ensureParentDirectory(path: string): Promise<void> {
     await mkdir(resolve(path, '..'), { recursive: true });

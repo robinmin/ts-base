@@ -1,3 +1,16 @@
+---
+doc: 03_ARCHITECTURE
+owns: HOW — module boundaries, data flow, runtime model, invariants, the rationale behind a decision
+authority: derived
+version: 1.0.0
+derived_from: [00_ADR, 01_PRD]
+owner: maintainers
+updated_at: 2026-12-26
+read_before: cross-module, seam, or schema work
+edit_rules: 99 §6.4
+sync: [T1]
+---
+
 # Architecture Overview
 
 ## System Shape
@@ -12,8 +25,8 @@
 
 ```text
 package.json
-scripts/setup.ts
-src-app (workspace) | src-lib (flat) | src-cli (workspace) | src-monorepo (workspace)
+scripts/divergence/setup.ts
+src-app (workspace) | src-lib (workspace) | src-cli (workspace) | src-monorepo (workspace)
 AGENTS-<mode>.md
 docs/00_ADR-<mode>.md
         |
@@ -21,7 +34,7 @@ docs/00_ADR-<mode>.md
 generated single-mode project
 ```
 
-`scripts/setup.ts` selects a mode, swaps the mode-specific agent contract and ADR into place, moves workflows, removes unused scaffolds, and deletes template-only setup scripts. App, CLI, and monorepo modes share `setupWorkspace`, which promotes `apps/`, `packages/`, and `tooling/` and rewrites the workspace scope. Library mode alone uses the flat promotion path. See ADR-006.
+`scripts/divergence/setup.ts` selects a mode, preflights every setup-owned source input and destination collision before touching a live path, prepares the promoted tree in a sibling staging directory, and publishes the path-level diff onto the project root with reverse-order restoration on a recoverable failure. It swaps the mode-specific agent contract and ADR into place, moves workflows, removes unused scaffolds, and deletes template-only setup scripts. All four modes promote a workspace layout; library mode publishes the single `packages/lib` package. The selected scaffold's `bun.lock` is transformed (`promoteLockfile` over `Bun.JSONC.parse`): workspace names, workspace dependency keys and workspace locators are rewritten for the project scope, and app `--no-config` drops the `packages/config` workspace with its dependency edge and locator, while external package resolutions and integrity metadata stay unchanged so the first `bun install --frozen-lockfile` succeeds. See ADR-007.
 
 ## Convergence Flow
 
@@ -44,7 +57,7 @@ explicit approval
 apply canonical .claude content and adapters
 ```
 
-Convergence is dry-run by default. Apply mode requires explicit candidate IDs and blocks sensitive candidates regardless of approval input. Mode-specific candidates are written with a `supported-modes` frontmatter annotation, and apply refreshes the `.agents/skills` adaptor symlink; `scripts/setup.ts` later prunes annotated capabilities that do not support the chosen mode.
+Convergence is dry-run by default. Apply mode requires explicit candidate IDs and blocks sensitive candidates regardless of approval input. Apply writes an approved copy only after verifying the classified source snapshot, rendered output, and reviewed destination state; missing or mismatched evidence blocks that candidate with a rescan diagnostic, and a destination already equal to the approved output is skipped without writing. Mode-specific candidates are written with a `supported-modes` frontmatter annotation, and apply refreshes the `.agents/skills` adaptor symlink; `scripts/divergence/setup.ts` later prunes annotated capabilities that do not support the chosen mode.
 
 ## CLI Boundary
 
@@ -72,6 +85,13 @@ scripts/
     classify.ts
     review.ts
     apply.ts
+  divergence/
+    setup.ts
+    clean.ts
+    scaffold-install.ts
+    test-setup.ts
+    test-setup-executor.ts
+    first-use-probes.ts
 ```
 
 - `types.ts` defines the stable review schema.
@@ -80,6 +100,9 @@ scripts/
 - `classify.ts` applies deterministic safety and ownership heuristics.
 - `review.ts` writes and renders review artifacts.
 - `apply.ts` writes only explicitly approved candidates.
+- `divergence/setup.ts` preflights and publishes the staged workspace promotion, including the lockfile transform.
+- `divergence/test-setup.ts` and `test-setup-executor.ts` drive generated projects through the public setup command.
+- `divergence/first-use-probes.ts` verifies the packed library consumer and the monorepo Vite `/rpc` proxy.
 
 ## Ownership Boundary
 

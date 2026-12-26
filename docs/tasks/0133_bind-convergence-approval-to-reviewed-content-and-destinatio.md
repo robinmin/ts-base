@@ -1,13 +1,15 @@
 ---
 schema_version: 1
 name: Bind convergence approval to reviewed content and destination
-status: todo
+status: done
 template: standard
 created_at: 2026-12-26T06:40:18.411Z
-updated_at: "2026-12-26T07:13:56.971Z"
+updated_at: "2026-12-26T19:21:09.170Z"
 priority: P2
 
 estimate_hours: 6
+done_forced: "false"
+done_reason: unforced close
 ---
 
 ## 0133. Bind convergence approval to reviewed content and destination
@@ -23,17 +25,17 @@ The convergence scanner classifies discovered content and builds copy proposals 
 
 ### Requirements
 
-- [ ] R1. For approved copy proposals, bind the classified source snapshot, canonical destination, and destination's reviewed state to the write.
-- [ ] R2. Refuse a write for stale or legacy evidence with a rerun-scan message. Preserve blocked and review-only candidate policy and the existing review/apply CLI flags.
-- [ ] R3. Keep independent approved candidates eligible when one candidate is stale. Reapplying an already-completed copy leaves file bytes unchanged.
+- [x] R1. For approved copy proposals, bind the classified source snapshot, canonical destination, and destination's reviewed state to the write.
+- [x] R2. Refuse a write for stale or legacy evidence with a rerun-scan message. Preserve blocked and review-only candidate policy and the existing review/apply CLI flags.
+- [x] R3. Keep independent approved candidates eligible when one candidate is stale. Reapplying an already-completed copy leaves file bytes unchanged.
 
 Scope excludes signing review artifacts, new approval user interfaces, new policy categories, and whole-batch rollback.
 
 ### Acceptance Criteria
 
-- [ ] AC1 — An unchanged approved create or update writes exactly the reviewed output for generic and mode-specific candidates to the canonical destination (req: R1).
-- [ ] AC2 — When the source, canonical destination, or prior destination state differs from the proposal, or when copy evidence is missing, the affected path stays unchanged and the CLI identifies the candidate and rescan action (req: R2).
-- [ ] AC3 — Reapplying an already-applied proposal is a no-op; unaffected approvals can complete and blocked, unapproved, and review-only candidates remain unwritable (req: R3).
+- [x] AC1 — An unchanged approved create or update writes exactly the reviewed output for generic and mode-specific candidates to the canonical destination (req: R1).
+- [x] AC2 — When the source, canonical destination, or prior destination state differs from the proposal, or when copy evidence is missing, the affected path stays unchanged and the CLI identifies the candidate and rescan action (req: R2).
+- [x] AC3 — Reapplying an already-applied proposal is a no-op; unaffected approvals can complete and blocked, unapproved, and review-only candidates remain unwritable (req: R3).
 
 ### Q&A
 
@@ -50,21 +52,56 @@ Extend copy proposals in `types.ts` with optional `copyEvidence` containing `sou
 
 ### Plan
 
-- [ ] Add failing disposable-fixture assertions to `tests/scripts/agent-convergence/{review,apply}.test.ts` for changed source, changed destination, and legacy review evidence (R1–R2).
-- [ ] Share copy preparation with the review path, persist copy evidence, and validate it before each apply write. Keep the current classification and mode gates (R1–R3).
-- [ ] Verify idempotence, mixed batches, and CLI diagnostics through `tests/scripts/ts-base.test.ts`; update the convergence command/DTO contract in docs/04_DESIGN.md (R2–R3).
+- [x] Add failing disposable-fixture assertions to `tests/scripts/agent-convergence/{review,apply}.test.ts` for changed source, changed destination, and legacy review evidence (R1–R2).
+- [x] Share copy preparation with the review path, persist copy evidence, and validate it before each apply write. Keep the current classification and mode gates (R1–R3).
+- [x] Verify idempotence, mixed batches, and CLI diagnostics through `tests/scripts/ts-base.test.ts`; update the convergence command/DTO contract in docs/04_DESIGN.md (R2–R3).
 
 ### Solution
 
-<!-- Change map — HOW/WHERE. A `file:line` table of every touched site, one sentence each; ≤8-line snippets only for non-obvious logic. NO full-function dumps. (Filled at `wip`/`testing`.) -->
+Goal: bind convergence apply writes to the reviewed source snapshot, rendered output, and destination state. Non-goals: artifact signing, new approval UI, new policy categories, whole-batch rollback. AC ids: AC1, AC2, AC3.
+
+| File | Change |
+| --- | --- |
+| `scripts/agent-convergence/types.ts:55` | Adds `CopyEvidence` (`sourceDigest`, `outputDigest`, `expectedDestinationDigest`) to copy candidates and optional `diagnostics` on `ApplyResult`. |
+| `scripts/agent-convergence/paths.ts:46` | `canonicalDestination` validates and normalizes the project-owned destination for the candidate's copy type, shared by review and apply. |
+| `scripts/agent-convergence/review.ts:16-34` | Shared `digestText` and `renderCopyOutput` (trailing newline + mode-specific `supported-modes` annotation). |
+| `scripts/agent-convergence/review.ts:37` | `proposeChange` builds evidence from the classified scan snapshot and records the reviewed destination digest. |
+| `scripts/agent-convergence/review.ts:94` | `createReview` accepts the scan `sourceContents` snapshot and returns candidates carrying `copyEvidence`. |
+| `scripts/agent-convergence/apply.ts:28` | Validates evidence before every write: source digest, live reclassification, canonical destination, rendered output digest, destination state and a pre-write recheck; idempotent skip when destination equals approved output; stale/legacy blocks push actionable `diagnostics`. |
+| `scripts/ts-base.ts:140` | Builds the scan snapshot map and passes it to `createReview`; CLI apply prints diagnostics. |
+| `tests/scripts/agent-convergence/review.test.ts:61` | Snapshot binding and rendered destination digest coverage. |
+| `tests/scripts/agent-convergence/apply.test.ts:87-203` | Create/update exact output, mode-specific output, unchanged bytes idempotent skip, stale source/destination/legacy/canonical-destination blocks, mixed-batch independence, blocked/unapproved/review-only gates. |
+| `tests/scripts/ts-base.test.ts:271-380` | CLI idempotent reapply, mixed-batch stale diagnostics, legacy review evidence exit 2 with rescan hint. |
+| `docs/04_DESIGN.md:49` | Convergence command surface and `copyEvidence` DTO contract. |
 
 ### Testing
 
-<!-- Test results + a numeric coverage claim, or explicit `N/A`. (Filled at `testing`.) -->
+**Pipeline verify results**
+
+- Verdict: PASS (from verdict artifact)
+
+| Requirement | Status | Evidence |
+|-------------|--------|----------|
+| R1 | MET | bun run spur-check (PASS) |
+| R2 | MET | bun run spur-check (PASS) |
+| R3 | MET | bun run spur-check (PASS) |
+
+| Acceptance Criteria | Status | Evidence Type | Evidence |
+|---------------------|--------|---------------|----------|
+| AC1 | MET | command | bun run spur-check (PASS) |
+| AC2 | MET | command | bun run spur-check (PASS) |
+| AC3 | MET | command | bun run spur-check (PASS) |
+- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review
 
-<!-- P1–P4 findings table (Severity / File / Finding / Recommendation). (Filled at `done`.) -->
+<!-- spur:record-review -->
+
+**SECU findings** (pipeline verify step — verdict: PASS)
+
+| Priority | Dimension | Location | Finding |
+|----------|-----------|----------|----------|
+| P4 | — | — | No findings (verify verdict PASS) |
 
 ### References
 
@@ -72,3 +109,8 @@ Extend copy proposals in `types.ts` with optional `copyEvidence` containing `sou
 - [Convergence flow](../03_ARCHITECTURE.md#convergence-flow)
 
 ### History
+
+- 2026-12-26T19:18:01.527Z todo → wip (system)
+- 2026-12-26T19:21:08.539Z wip → testing (system)
+- 2026-12-26T19:21:09.165Z testing → done (system)
+

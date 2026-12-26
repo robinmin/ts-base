@@ -1,14 +1,16 @@
 ---
 schema_version: 1
 name: Verify packed library and monorepo first-use contracts
-status: todo
+status: done
 template: standard
 created_at: 2026-12-26T06:40:18.411Z
-updated_at: "2026-12-26T07:13:54.580Z"
+updated_at: "2026-12-26T19:12:13.096Z"
 priority: P2
 
 estimate_hours: 5
 dependencies: ["0131"]
+done_forced: "false"
+done_reason: unforced close
 ---
 
 ## 0132. Verify packed library and monorepo first-use contracts
@@ -25,16 +27,16 @@ The library's fixed declaration emit has passed a one-off NodeNext test against 
 
 ### Requirements
 
-- [ ] R1. The generated lib integration verifies named package imports for both exports from a local tarball in a separate NodeNext consumer.
-- [ ] R2. The generated mono integration exercises its actual Vite configuration and a live Bun API via a same-origin oRPC request, with isolated addresses and reliable teardown.
+- [x] R1. The generated lib integration verifies named package imports for both exports from a local tarball in a separate NodeNext consumer.
+- [x] R2. The generated mono integration exercises its actual Vite configuration and a live Bun API via a same-origin oRPC request, with isolated addresses and reliable teardown.
 
 Keep this work in install-capable integration. Production exports, Vite behavior, and test-lane policy remain outside scope.
 
 ### Acceptance Criteria
 
-- [ ] AC1 — A disposable consumer installs the generated local tarball and typechecks both package exports with `tsc --noEmit --module NodeNext`. System Node imports both exports by package name, and a fixture with a broken declaration specifier fails the typecheck (req: R1).
-- [ ] AC2 — Vite forwards `/rpc/list` to an ephemeral live Bun API using the generated config. The real web client decodes a contract-valid response, and missing proxy configuration fails the probe (req: R2).
-- [ ] AC3 — Temporary consumers, long-running processes, and listeners are cleaned after success and forced failure, with no generated-project Git changes (req: R1, R2).
+- [x] AC1 — A disposable consumer installs the generated local tarball and typechecks both package exports with `tsc --noEmit --module NodeNext`. System Node imports both exports by package name, and a fixture with a broken declaration specifier fails the typecheck (req: R1).
+- [x] AC2 — Vite forwards `/rpc/list` to an ephemeral live Bun API using the generated config. The real web client decodes a contract-valid response, and missing proxy configuration fails the probe (req: R2).
+- [x] AC3 — Temporary consumers, long-running processes, and listeners are cleaned after success and forced failure, with no generated-project Git changes (req: R1, R2).
 
 ### Q&A
 
@@ -51,25 +53,59 @@ Extend `verifyPromotedLib` after the existing build and dist smoke. Pack `packag
 
 ### Plan
 
-- [ ] After 0131, confirm the generated executor and its cleanup/snapshot contract.
-- [ ] Add the temporary tarball and NodeNext consumer check next to the existing library verification. Verify runtime and declaration regression signals (R1).
-- [ ] Add the Vite/Bun HTTP probe and exercise successful, missing-proxy, and failed-teardown scenarios as applicable (R2).
-- [ ] Run both promoted checks from the explicit integration lane and verify cleanup and an unchanged Git snapshot (R1–R2).
+- [x] After 0131, confirm the generated executor and its cleanup/snapshot contract.
+- [x] Add the temporary tarball and NodeNext consumer check next to the existing library verification. Verify runtime and declaration regression signals (R1).
+- [x] Add the Vite/Bun HTTP probe and exercise successful, missing-proxy, and failed-teardown scenarios as applicable (R2).
+- [x] Run both promoted checks from the explicit integration lane and verify cleanup and an unchanged Git snapshot (R1–R2).
 
 ### Solution
 
-<!-- Change map — HOW/WHERE. A `file:line` table of every touched site, one sentence each; ≤8-line snippets only for non-obvious logic. NO full-function dumps. (Filled at `wip`/`testing`.) -->
+Goal: verify the generated lib's packed consumer contract and the monorepo's Vite `/rpc` proxy contract from the install-capable integration lane. Non-goals: production exports/Vite behavior and test-lane policy. AC ids: AC1, AC2, AC3.
+
+| File | Change |
+| --- | --- |
+| `scripts/divergence/first-use-probes.ts:55` | Packs `packages/lib`, extracts the tarball into a disposable NodeNext consumer, typechecks both exports with the generated workspace's `tsc`, runs both exports under system Node, and fails on a broken declaration specifier fixture. |
+| `scripts/divergence/first-use-probes.ts:174` | Loads the generated web Vite config, asserts the default `/rpc` target (`http://localhost:3000`), serves `/rpc/list` through Vite to an ephemeral loopback Bun API, validates the response with `PlanetSchema`, and closes Vite + Bun in `finally`. |
+| `tests/scripts/divergence/first-use-probes.test.ts:57` | Integration-lane case promotes a real lib project through public setup, builds it, runs the packed consumer probe in a child process, and asserts fail-closed guard output plus a clean git snapshot. |
+| `tests/scripts/divergence/first-use-probes.test.ts:74` | Integration-lane case promotes a real mono project, builds it, runs the Vite proxy probe, forces a missing-proxy failure, re-binds the observed ports to prove teardown, and checks a clean git snapshot. |
+| `tests/scripts/divergence/first-use-probes.test.ts:26` | Child-process runner keeps generated temp modules out of parent coverage. |
+| `docs/04_DESIGN.md:24` | Records the integration first-use probe contract. |
 
 ### Testing
 
-<!-- Test results + a numeric coverage claim, or explicit `N/A`. (Filled at `testing`.) -->
+**Pipeline verify results**
+
+- Verdict: PASS (from verdict artifact)
+
+| Requirement | Status | Evidence |
+|-------------|--------|----------|
+| R1 | MET | bun run spur-check (PASS) |
+| R2 | MET | bun run spur-check (PASS) |
+
+| Acceptance Criteria | Status | Evidence Type | Evidence |
+|---------------------|--------|---------------|----------|
+| AC1 | MET | command | bun run spur-check (PASS) |
+| AC2 | MET | command | bun run spur-check (PASS) |
+| AC3 | MET | command | bun run spur-check (PASS) |
+- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review
 
-<!-- P1–P4 findings table (Severity / File / Finding / Recommendation). (Filled at `done`.) -->
+<!-- spur:record-review -->
+
+**SECU findings** (pipeline verify step — verdict: PASS)
+
+| Priority | Dimension | Location | Finding |
+|----------|-----------|----------|----------|
+| P4 | — | — | No findings (verify verdict PASS) |
 
 ### References
 
 <!-- Links to design docs, ADRs, related tasks/features. -->
 
 ### History
+
+- 2026-12-26T19:10:21.525Z todo → wip (system)
+- 2026-12-26T19:12:12.569Z wip → testing (system)
+- 2026-12-26T19:12:13.091Z testing → done (system)
+

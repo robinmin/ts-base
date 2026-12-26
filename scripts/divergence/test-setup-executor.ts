@@ -3,21 +3,15 @@ import { getEnvVars } from '../lib/env';
 import type { GeneratedProjectAction } from './test-setup';
 
 type AssertNoMatches = (tmp: string, pattern: string, globs: string[], message: string) => Promise<void>;
-type RunSetup = (
-    mode: 'app' | 'lib' | 'cli' | 'mono',
-    flags: { noDb: boolean; noConfig: boolean },
-    projectRoot: string,
-) => Promise<number>;
 
 /** Execute one generated-project action. Loaded only by the explicit integration path. */
 export async function executeGeneratedProjectAction(
     action: GeneratedProjectAction,
     projectRoot: string,
     assertNoMatches: AssertNoMatches,
-    runSetup: RunSetup,
 ): Promise<string | undefined> {
     // The generated copy ships the template's `.prototools`; proto drops its plugins (biome, cog,
-    // lefthook) until that config is trusted, and `prepare`/git hooks call them.
+    // lefthook) until that config is trusted, and the documented quick-start commands call them.
     const sh = $.env({ ...getEnvVars(), PROTO_TRUSTED_PATHS: projectRoot });
     switch (action.kind) {
         case 'sync':
@@ -26,11 +20,10 @@ export async function executeGeneratedProjectAction(
         case 'git-init':
             await sh`git init -q`.cwd(projectRoot).quiet();
             return;
-        case 'setup': {
-            const code = await runSetup(action.mode, { noDb: false, noConfig: false }, projectRoot);
-            if (code !== 0) throw new Error(`setup failed for ${action.mode} mode with exit code ${code}`);
+        case 'setup':
+            // Exercise the public setup command the user runs, not an internal helper.
+            await sh`bun run setup --mode=${action.mode}`.cwd(projectRoot).quiet();
             return;
-        }
         case 'assert-scope-rewritten':
             await assertNoMatches(
                 projectRoot,

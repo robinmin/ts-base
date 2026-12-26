@@ -20,7 +20,7 @@ publishable metadata (`exports`, `types`, `browser`, `sideEffects`, `files`, `pe
 - **Language / compiler:** TypeScript `~7.1.2`, strict mode.
 - **Lint + format:** Biome `2.6.12`. No ESLint, no Prettier.
 - **Tool versions:** pinned in `.prototools` via [proto](https://moonrepo.dev/proto). Run `proto trust .prototools` then `proto use` to install.
-- **Git hooks:** Lefthook. **Conventional commits:** cocogitto (`cog`).
+- **Git hooks:** Lefthook — run `bun run hooks:install` after `bun install` to wire them. **Conventional commits:** cocogitto (`cog`).
 - **Release:** release-please + npm + JSR (`.github/workflows/release-please.yml`).
 
 Never introduce a new runtime, package manager, linter, or formatter.
@@ -75,6 +75,7 @@ touches a command/config/schema keeps `04_DESIGN.md` in sync in the **same commi
 
 ```bash
 bun run lint       # biome check + tsc --noEmit  (the gate)
+bun run hooks:install # wire Lefthook git hooks explicitly
 bun run typecheck  # tsc --noEmit only
 bun run format     # biome check --write          (autofix)
 bun run autofix    # format then type-check
@@ -91,7 +92,7 @@ bun run smoke:dist # import built Node/browser entries
 1. `bun run lint` clean — Biome **and** `tsc --noEmit`.
 2. `bun run test` passes; no test skipped, `.skip`'d, or commented out to go green.
 3. `bun run build` succeeds.
-4. `bun run size` stays under the configured limit.
+4. `bun run smoke:dist` succeeds against the emitted `packages/lib/dist/`.
 5. `git status` shows only intentional changes.
 
 If a check fails, fix the root cause. **Never** bypass with `--no-verify`, `--force`, or new `biome-ignore` suppressions added solely to silence the gate.

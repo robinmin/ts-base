@@ -136,7 +136,9 @@ async function scan(args: string[], io: CliIO): Promise<number> {
     };
     const raw = await discoverCandidates(options);
     const candidates = classifyCandidates(raw, { projectMarkers: await sourceProjectMarkers(sourceProject) });
-    const review = await createReview(options, candidates);
+    // Bind review evidence to the classified scan snapshot rather than a separate read.
+    const sourceContents = new Map(raw.map((candidate) => [candidate.id, candidate.content]));
+    const review = await createReview(options, candidates, sourceContents);
     const written = await writeReviewArtifacts(review, reviewDir, id);
 
     io.stdout(`Review written:\n${written.jsonPath}\n${written.markdownPath}\n`);
@@ -164,14 +166,14 @@ async function apply(args: string[], io: CliIO): Promise<number> {
         );
     }
     const result = await applyApprovedCandidates(review, approved);
-    io.stdout(
-        [
-            `Applied: ${result.applied.length}`,
-            `Skipped: ${result.skipped.length}`,
-            `Blocked: ${result.blocked.length}`,
-            '',
-        ].join('\n'),
-    );
+    const lines = [
+        `Applied: ${result.applied.length}`,
+        `Skipped: ${result.skipped.length}`,
+        `Blocked: ${result.blocked.length}`,
+        ...(result.diagnostics ?? []),
+        '',
+    ];
+    io.stdout(lines.join('\n'));
     return result.blocked.length > 0 ? 2 : 0;
 }
 
@@ -244,7 +246,7 @@ if (import.meta.main) {
         const code = await runCli(process.argv.slice(2));
         process.exit(code);
     } catch (error) {
-        Bun.write(Bun.stderr, `${error instanceof Error ? error.message : String(error)}\n`);
+        await Bun.write(Bun.stderr, `${error instanceof Error ? error.message : String(error)}\n`);
         process.exit(1);
     }
 }

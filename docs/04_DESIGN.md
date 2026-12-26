@@ -2,10 +2,10 @@
 doc: 04_DESIGN
 owns: SURFACE — concrete shapes: every CLI command, flag, config key, env var, table, DTO
 authority: derived
-version: 1.3.0
+version: 1.4.0
 derived_from: [00_ADR, 01_PRD]
 owner: maintainers
-updated_at: 2026-11-08
+updated_at: 2026-12-26
 read_before: command, flag, env var, or schema changes
 edit_rules: 99 §6.5
 sync: [T3]
@@ -18,8 +18,10 @@ sync: [T3]
 | Command | Environment | Behavior |
 |---|---|---|
 | `bun test` | `TS_BASE_TEST_INTEGRATION` absent | Hermetic coverage lane; install-capable tests are not registered and no lifecycle script runs. |
+| `bun run bootstrap` | — | Frozen root `bun install` followed by `TS_BASE_TEST_INTEGRATION=1` `ensure-scaffold-installs`; a failing install exits nonzero naming the scaffold. |
 | `bun run test` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=0` | Requires installed scaffold dependencies. Pretest creates local `@SCOPE/*` workspace symlinks and the test run makes no installs. |
 | `bun run test:integration` | `NODE_ENV=test`, `TS_BASE_TEST_INTEGRATION=1` | Installs the app, CLI, and monorepo scaffold dependencies with `--frozen-lockfile`, then runs the coverage suite and all install-capable generated-project tests. Invalid lane values fail before tests register. |
+| Integration first-use probes | The install-capable lane packs the generated lib tarball into a NodeNext consumer (`tsc --noEmit`, system Node) and routes `/rpc/list` through the generated Vite `/rpc` proxy to an ephemeral Bun API; both probes fail closed on a broken declaration specifier or missing proxy and close their listeners. |
 
 ## Promoted project surface
 
@@ -33,11 +35,25 @@ Everything below is written into the generated project by `bun run setup` and is
 | Coverage ordering | Both post-check variants only run the rule: the chain's `test` / `test:full` immediately before them already wrote the root lcov. |
 | Workspace `bunfig.toml` | `coverageThreshold` mirrors the root threshold for package-local runs, and `coveragePathIgnorePatterns = ["../**"]` keeps a workspace dependency's uncovered code from failing the depending workspace's gate. |
 | Setup `--no-db` | App mode removes the SQLite example and its corresponding test. |
+| Promotion safety | `scripts/divergence/setup.ts` preflights missing inputs and destination collisions, stages the promoted tree in a sibling temp directory, then publishes path-level changes with reverse-order restoration on a failed apply. |
+| Generated project `bun.lock` | Promoted from `src-<mode>/bun.lock`; only workspace identity is rewritten (`@SCOPE/` → `@<scope>/`, root workspace name → project name), external package tuples and integrity metadata preserved. App `--no-config` also drops the `packages/config` workspace, its dependency edge and its workspace locator; `--no-db` is lock-neutral. |
+| Scoped rewrite formatting | `bun run format` (the promoted project's installed Biome) normalizes import order after `@<scope>/` rewriting; no setup-side import reordering runs. |
 | `.spur/config.yaml` `name` | Written as a quoted YAML string containing the promoted package name. |
 | Monorepo web RPC | Leave `VITE_API_URL` unset to use Vite's same-origin `/rpc` proxy to the local API on port 3000. Set it when deploying to an explicit browser endpoint. |
 | Library emit | The ESM extension fixer rewrites relative specifiers in emitted JavaScript and declarations. |
 | `.spur/rules/quality/coverage-gate.yaml` `include` | Rewritten per mode: `apps/**/src/**` + `packages/**/src/**` (app/cli/mono) or `packages/**/src/**` (lib); the template's `scripts/**` + per-scaffold globs match nothing once promoted. |
-| Generated-project `prepare` | `lefthook install`; the temp-copy integration lane passes `PROTO_TRUSTED_PATHS=<project>` so proto loads its trusted-only plugins (biome, cog, lefthook) there. |
+| Generated-project `hooks:install` | `lefthook install` as an explicit developer command; `bun install` runs no hook, so a Bun-only runner installs without Lefthook. The temp-copy integration lane passes `PROTO_TRUSTED_PATHS=<project>` when `bun run hooks:install` runs there. |
+| Generated CI | Every `workflows-{app,cli,lib,mono}` CI template uses unfiltered `push`/`pull_request`, `actions/checkout@v7.0.1`, and `oven-sh/setup-bun@v2.2.0` with no `bun-version` input (setup-bun reads `packageManager` from the root manifest). Each covers install, lint, test, and build; lib CI and the release build run `smoke:dist`. |
+| Generated library release | `googleapis/release-please-action@v5.0.4` runs only on the repository's default branch (or `workflow_dispatch`), keeps the path-scoped `release-please-config.json`, and publishes only when `packages/lib--release_created` is true. |
+
+## Convergence command surface
+
+| Surface | Contract |
+|---|---|
+| `converge scan` | `--from <path> --mode <app\|lib\|cli\|mono>`, optional `--type`, `--review-dir`, `--review-id`, `--code-root`, `--code-max-bytes`, `--code-max-candidates`; writes the review JSON/Markdown whose copy proposals carry evidence built from the classified scan snapshot. |
+| Copy proposal `copyEvidence` | `{ sourceDigest, outputDigest, expectedDestinationDigest }` (optional for legacy artifacts): SHA-256 hex of the classified source snapshot, of the rendered output bytes (trailing-newline normalized plus the `supported-modes` annotation on mode-specific candidates), and of the reviewed destination content (`null` when absent). Source contents are never persisted. |
+| `converge apply` | `--review <review.json> --approve <candidate-id[,candidate-id]>`; requires a matching `targetRoot`. Legacy or stale evidence (source changed, rendered output differs, destination changed, or non-canonical destination) blocks that candidate with exit 2 and a diagnostic naming the candidate and the `converge scan` rescan action; independent approvals still apply. A destination already equal to the approved output is an idempotent skip with unchanged bytes. |
+| Canonical copy destinations | `.claude/skills/<name>/SKILL.md`, `.claude/commands/<name>.md`, `.claude/imported-configs/<name>.md`; review and apply resolve the same canonical destination inside the target root. |
 
 ## Toolchain and dependency surfaces
 
@@ -46,7 +62,7 @@ Everything below is written into the generated project by `bun run setup` and is
 | Root and scaffold `packageManager` | `bun@1.5.0`. |
 | `.prototools` | Bun `1.5.0`, Biome `2.6.12`, cocogitto `7.0.0`, Lefthook `2.3.3`. |
 | TypeScript | `~7.1.2` in the template root and every scaffold root; no generated mode relies on an inherited `tsc`. |
-| Library peer range | `src-lib/packages/lib` accepts TypeScript `>=5.4 <8` (ADR-006); consumers are not forced onto the scaffold compiler major. |
+| Library peer range | `src-lib/packages/lib` accepts TypeScript `>=5.4 <8` (`docs/00_ADR-lib.md` ADR-006); consumers are not forced onto the scaffold compiler major. |
 | Monorepo DB peer range | `src-monorepo/packages/db` keeps Bun `>=1.3` as its compatibility floor; this is not the development-tool pin. |
 | Lockfiles | `bun.lock` exists at the template root and in all four scaffolds, including `src-lib/bun.lock`. |
 | Scaffold `@biomejs/biome` | Every scaffold root declares `@biomejs/biome` `2.6.12` so a promoted project lints without a proto shim — generated CI installs only Bun. |

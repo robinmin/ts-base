@@ -267,4 +267,121 @@ describe('ts-base CLI', () => {
             process.chdir(previousCwd);
         }
     });
+
+    it('re-applying an approved convergence review is a no-op', async () => {
+        const root = await tempRoot();
+        const source = join(root, 'source');
+        const previousCwd = process.cwd();
+        const output: string[] = [];
+        const errors: string[] = [];
+        const io = {
+            stdout: (text: string) => output.push(text),
+            stderr: (text: string) => errors.push(text),
+        };
+        await write(join(source, '.claude/skills/example/SKILL.md'), '# Example\n\nReusable.\n');
+
+        try {
+            process.chdir(root);
+            await runCli(
+                ['converge', 'scan', '--from', source, '--mode', 'app', '--type', 'skills', '--review-id', 'idem'],
+                io,
+            );
+            const reviewPath = join(root, 'docs/reviews/idem.json');
+            const review = JSON.parse(await readFile(reviewPath, 'utf8')) as { candidates: Array<{ id: string }> };
+            const id = review.candidates[0]?.id ?? '';
+
+            expect(await runCli(['converge', 'apply', '--review', reviewPath, '--approve', id], io)).toBe(0);
+            const appliedPath = join(root, '.claude/skills/example/SKILL.md');
+            const bytesBefore = await readFile(appliedPath, 'utf8');
+            output.length = 0;
+
+            expect(await runCli(['converge', 'apply', '--review', reviewPath, '--approve', id], io)).toBe(0);
+            expect(errors).toEqual([]);
+            expect(output.join('\n')).toContain('Applied: 0');
+            expect(output.join('\n')).toContain('Skipped: 1');
+            expect(await readFile(appliedPath, 'utf8')).toBe(bytesBefore);
+        } finally {
+            process.chdir(previousCwd);
+        }
+    });
+
+    it('applies unaffected approvals and reports stale diagnostics in a mixed batch', async () => {
+        const root = await tempRoot();
+        const source = join(root, 'source');
+        const previousCwd = process.cwd();
+        const output: string[] = [];
+        const errors: string[] = [];
+        const io = {
+            stdout: (text: string) => output.push(text),
+            stderr: (text: string) => errors.push(text),
+        };
+        await write(join(source, '.claude/skills/alpha/SKILL.md'), '# Alpha\n\nReusable.\n');
+        await write(join(source, '.claude/skills/beta/SKILL.md'), '# Beta\n\nReusable.\n');
+
+        try {
+            process.chdir(root);
+            await runCli(
+                ['converge', 'scan', '--from', source, '--mode', 'app', '--type', 'skills', '--review-id', 'mixed'],
+                io,
+            );
+            const reviewPath = join(root, 'docs/reviews/mixed.json');
+            const review = JSON.parse(await readFile(reviewPath, 'utf8')) as { candidates: Array<{ id: string }> };
+            const ids = review.candidates.map((candidate) => candidate.id);
+            await write(join(source, '.claude/skills/alpha/SKILL.md'), '# Alpha\n\nChanged after review.\n');
+            output.length = 0;
+
+            const code = await runCli(['converge', 'apply', '--review', reviewPath, '--approve', ids.join(',')], io);
+
+            expect(code).toBe(2);
+            expect(errors).toEqual([]);
+            expect(output.join('\n')).toContain('Applied: 1');
+            expect(output.join('\n')).toContain('Blocked: 1');
+            expect(output.join('\n')).toContain('skill:.claude:skills:alpha:SKILL.md');
+            expect(output.join('\n')).toContain('converge scan');
+            expect(await Bun.file(join(root, '.claude/skills/beta/SKILL.md')).exists()).toBe(true);
+            expect(await Bun.file(join(root, '.claude/skills/alpha/SKILL.md')).exists()).toBe(false);
+        } finally {
+            process.chdir(previousCwd);
+        }
+    });
+
+    it('blocks legacy review evidence with an actionable rescan diagnostic', async () => {
+        const root = await tempRoot();
+        const source = join(root, 'source');
+        const previousCwd = process.cwd();
+        const output: string[] = [];
+        const errors: string[] = [];
+        const io = {
+            stdout: (text: string) => output.push(text),
+            stderr: (text: string) => errors.push(text),
+        };
+        await write(join(source, '.claude/skills/legacy/SKILL.md'), '# Legacy\n\nReusable.\n');
+
+        try {
+            process.chdir(root);
+            await runCli(
+                ['converge', 'scan', '--from', source, '--mode', 'app', '--type', 'skills', '--review-id', 'legacy'],
+                io,
+            );
+            const reviewPath = join(root, 'docs/reviews/legacy.json');
+            const review = JSON.parse(await readFile(reviewPath, 'utf8')) as {
+                candidates: Array<{ id: string; copyEvidence?: unknown }>;
+            };
+            for (const candidate of review.candidates) {
+                delete candidate.copyEvidence;
+            }
+            await write(reviewPath, `${JSON.stringify(review, null, 4)}\n`);
+            const id = review.candidates[0]?.id ?? '';
+            output.length = 0;
+
+            const code = await runCli(['converge', 'apply', '--review', reviewPath, '--approve', id], io);
+
+            expect(code).toBe(2);
+            expect(output.join('\n')).toContain(id);
+            expect(output.join('\n')).toContain('converge scan');
+            expect(await Bun.file(join(root, '.claude/skills/legacy/SKILL.md')).exists()).toBe(false);
+        } finally {
+            process.chdir(previousCwd);
+        }
+    });
 });

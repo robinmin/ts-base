@@ -37,6 +37,7 @@ bun run setup --mode=mono
 proto trust .prototools
 proto use
 bun install
+bun run hooks:install   # wire Lefthook git hooks (frozen install alone works without them)
 bun run format   # scope rewriting changes import order; normalize it before the first check
 bun run check
 ```
@@ -85,6 +86,7 @@ The `package.json` scripts are shortcuts to these subcommands:
 | `bun run clean`      | `bun run scripts/ts-base.ts clean`                    |
 | `bun run test:setup` | `bun run scripts/ts-base.ts test-setup`               |
 | `pretest`            | `bun run scripts/ts-base.ts ensure-scaffold-installs` |
+| `bootstrap`          | `bun install --frozen-lockfile`, then `TS_BASE_TEST_INTEGRATION=1 bun run scripts/ts-base.ts ensure-scaffold-installs` |
 
 ### Divergence subcommands
 
@@ -94,7 +96,7 @@ The `package.json` scripts are shortcuts to these subcommands:
 
 **`test-setup`** — End-to-end smoke test: copies the repo to a temp directory, runs setup + install + check for each specified mode. Defaults to all modes.
 
-**`ensure-scaffold-installs`** — Creates local `@SCOPE/*` workspace symlinks. The integration command also installs scaffold dependencies. On a clean checkout, run `bun install --frozen-lockfile` and then `bun run test:integration` before using the default test lane.
+**`ensure-scaffold-installs`** — Creates local `@SCOPE/*` workspace symlinks. The integration command also installs scaffold dependencies. On a clean checkout, run `bun run bootstrap` to install the root and every scaffold dependency graph with frozen lockfiles, then run `bun run lint` and `bun run test`.
 
 ### Convergence workflow
 

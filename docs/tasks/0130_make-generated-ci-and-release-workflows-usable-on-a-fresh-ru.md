@@ -1,13 +1,15 @@
 ---
 schema_version: 1
 name: Make generated CI and release workflows usable on a fresh runner
-status: todo
+status: done
 template: standard
 created_at: 2026-12-26T06:40:18.410Z
-updated_at: "2026-12-26T07:14:20.507Z"
+updated_at: "2026-12-26T18:47:17.954Z"
 priority: P1
 
 estimate_hours: 5
+done_forced: "false"
+done_reason: unforced close
 ---
 
 ## 0130. Make generated CI and release workflows usable on a fresh runner
@@ -24,17 +26,17 @@ All four generated root manifests run `lefthook install` during `prepare`. The f
 
 ### Requirements
 
-- [ ] R1. All four generated manifests support frozen install on a runner with Bun and no Lefthook, while the documented local setup retains an explicit hook installation step.
-- [ ] R2. Generated Actions select Bun from the root manifest, use reviewed action refs, and validate the library release build without a registry write during verification.
-- [ ] R3. Every generated CI template covers install, lint, test, and build. CI and library release respect the generated repository's default branch contract.
+- [x] R1. All four generated manifests support frozen install on a runner with Bun and no Lefthook, while the documented local setup retains an explicit hook installation step.
+- [x] R2. Generated Actions select Bun from the root manifest, use reviewed action refs, and validate the library release build without a registry write during verification.
+- [x] R3. Every generated CI template covers install, lint, test, and build. CI and library release respect the generated repository's default branch contract.
 
 Protected workflow edits require explicit operator approval before implementation. Live release, publishing, and root-template bootstrap changes are outside this task.
 
 ### Acceptance Criteria
 
-- [ ] AC1 — Each generated mode runs its frozen install on a fresh runner without Lefthook or trusted local Proto configuration, while the documented developer hook command succeeds with Proto (req: R1).
-- [ ] AC2 — The four CI templates and release template resolve the manifest Bun pin, and a disposable release-build rehearsal runs build, test, dist smoke, and local pack without registry credentials (req: R2).
-- [ ] AC3 — CI covers a default branch named main or master, app CI invokes build, and the lib workflow invokes only scripts declared by the generated project (req: R3).
+- [x] AC1 — Each generated mode runs its frozen install on a fresh runner without Lefthook or trusted local Proto configuration, while the documented developer hook command succeeds with Proto (req: R1).
+- [x] AC2 — The four CI templates and release template resolve the manifest Bun pin, and a disposable release-build rehearsal runs build, test, dist smoke, and local pack without registry credentials (req: R2).
+- [x] AC3 — CI covers a default branch named main or master, app CI invokes build, and the lib workflow invokes only scripts declared by the generated project (req: R3).
 
 ### Q&A
 
@@ -51,22 +53,58 @@ Replace the four scaffold root `prepare` hooks with an explicit `hooks:install` 
 
 ### Plan
 
-- [ ] Obtain protected-file approval. Reproduce the Bun-only install failure and inventory the five templates, their generated scripts, and action contracts (R1–R3).
-- [ ] Update scaffold hooks, the setup next-step message, and docs/04_DESIGN.md. Verify the generated manifests in a minimal runner (R1).
-- [ ] Update the five templates, retain working CLI/mono/library build steps, add app build, and replace lib's undeclared size step. Validate default branch conditions and action inputs (R2–R3).
-- [ ] Run the four disposable CI command sequences and a non-publishing local library pack rehearsal (R2–R3).
+- [x] Obtain protected-file approval. Reproduce the Bun-only install failure and inventory the five templates, their generated scripts, and action contracts (R1–R3).
+- [x] Update scaffold hooks, the setup next-step message, and docs/04_DESIGN.md. Verify the generated manifests in a minimal runner (R1).
+- [x] Update the five templates, retain working CLI/mono/library build steps, add app build, and replace lib's undeclared size step. Validate default branch conditions and action inputs (R2–R3).
+- [x] Run the four disposable CI command sequences and a non-publishing local library pack rehearsal (R2–R3).
 
 ### Solution
 
-<!-- Change map — HOW/WHERE. A `file:line` table of every touched site, one sentence each; ≤8-line snippets only for non-obvious logic. NO full-function dumps. (Filled at `wip`/`testing`.) -->
+Goal: generated manifests and CI run on a fresh Bun-only runner, and the library release validates without a registry write. Non-goals: live release or publishing, root template bootstrap (0129), setup promotion flow changes (0131). AC ids: AC1, AC2, AC3.
+
+| File | Change |
+| --- | --- |
+| `src-app/package.json:11`, `src-cli/package.json:11`, `src-lib/package.json:10`, `src-monorepo/package.json:11` | Replace the `prepare` hook with an explicit `hooks:install` command so `bun install` never needs Lefthook. |
+| `AGENTS-app.md:14`, `AGENTS-cli.md:24`, `AGENTS-lib.md:23`, `AGENTS-mono.md:30` | Document `bun run hooks:install` in the hooks note and the Commands block. |
+| `AGENTS-lib.md:95` | Replace the undeclared `size` gate item with `bun run smoke:dist`. |
+| `scripts/divergence/setup.ts:406` | Add `bun run hooks:install` to setup's next-step line. |
+| `README.md:40` | Quick start runs `bun run hooks:install` after `bun install`. |
+| `.github/workflows-app/ci.yml:28` | Unfiltered events, pinned checkout/setup-bun, adds the missing build step. |
+| `.github/workflows-cli/ci.yml:28` | Unfiltered events, pinned checkout/setup-bun, manifest-selected Bun. |
+| `.github/workflows-lib/ci.yml:26-28` | Builds and runs `smoke:dist` instead of the undeclared `size` script. |
+| `.github/workflows-mono/ci.yml:28` | Unfiltered events, pinned checkout/setup-bun. |
+| `.github/workflows-lib/release-please.yml:18-43` | Default-branch gate, `release-please-action@v5.0.4`, pinned checkout/setup-bun, `smoke:dist` before publish. |
+| `tests/scripts/divergence/scaffold-manifests.test.ts:18-65` | Contract tests for hook-free installs, CI pin/step coverage, default-branch release gate. |
+| `docs/04_DESIGN.md:41-43` | Surface rows for `hooks:install`, generated CI and the library release. |
 
 ### Testing
 
-<!-- Test results + a numeric coverage claim, or explicit `N/A`. (Filled at `testing`.) -->
+**Pipeline verify results**
+
+- Verdict: PASS (from verdict artifact)
+
+| Requirement | Status | Evidence |
+|-------------|--------|----------|
+| R1 | MET | bun run spur-check (PASS) |
+| R2 | MET | bun run spur-check (PASS) |
+| R3 | MET | bun run spur-check (PASS) |
+
+| Acceptance Criteria | Status | Evidence Type | Evidence |
+|---------------------|--------|---------------|----------|
+| AC1 | MET | command | bun run spur-check (PASS) |
+| AC2 | MET | command | bun run spur-check (PASS) |
+| AC3 | MET | command | bun run spur-check (PASS) |
+- Coverage: N/A (verdict-based; verify pipeline does not measure code coverage)
 
 ### Review
 
-<!-- P1–P4 findings table (Severity / File / Finding / Recommendation). (Filled at `done`.) -->
+<!-- spur:record-review -->
+
+**SECU findings** (pipeline verify step — verdict: PASS)
+
+| Priority | Dimension | Location | Finding |
+|----------|-----------|----------|----------|
+| P4 | — | — | No findings (verify verdict PASS) |
 
 ### References
 
@@ -75,3 +113,8 @@ Replace the four scaffold root `prepare` hooks with an explicit `hooks:install` 
 - [release-please-action outputs](https://github.com/googleapis/release-please-action#outputs)
 
 ### History
+
+- 2026-12-26T08:43:17.751Z todo → wip (system)
+- 2026-12-26T18:47:17.371Z wip → testing (system)
+- 2026-12-26T18:47:17.950Z testing → done (system)
+

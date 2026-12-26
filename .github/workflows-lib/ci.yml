@@ -2,9 +2,7 @@ name: ci
 
 on:
     pull_request:
-        branches: [master]
     push:
-        branches: [master]
 
 permissions:
     contents: read
@@ -17,11 +15,9 @@ jobs:
     checks:
         runs-on: ubuntu-latest
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7.0.1
 
-            - uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: 1.4.4
+            - uses: oven-sh/setup-bun@v2.2.0
 
             - run: bun install --frozen-lockfile
 
@@ -29,6 +25,6 @@ jobs:
 
             - run: bun run build
 
-            - run: bun run test
+            - run: bun run smoke:dist
 
-            - run: bun run size
+            - run: bun run test

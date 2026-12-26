@@ -8,7 +8,7 @@
         "packages/*"
     ],
     "scripts": {
-        "prepare": "lefthook install",
+        "hooks:install": "lefthook install",
         "start": "bun run --filter './apps/*' start",
         "dev": "bun run --if-present --filter './apps/*' --filter './packages/*' dev",
         "build": "bun run --if-present --filter './apps/*' --filter './packages/*' build",

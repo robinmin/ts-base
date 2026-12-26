@@ -195,7 +195,10 @@ describe('agent convergence review', () => {
     it('proposes update or skip when the destination already exists', async () => {
         const { options, target } = await fixture();
         await write(join(target, '.claude/skills/generic/SKILL.md'), '# Generic Skill\n\nOlder local copy.\n');
-        await write(join(target, '.claude/commands/do-work.md'), '# Do Work\n\nMode: cli\n');
+        await write(
+            join(target, '.claude/commands/do-work.md'),
+            annotateSupportedModes('# Do Work\n\nMode: cli\n', ['cli']),
+        );
 
         const review = await createReview(options, classifyCandidates(await discoverCandidates(options)));
         const byId = new Map(review.proposedChanges.map((change) => [change.candidateId, change]));

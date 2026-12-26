@@ -9,6 +9,7 @@
         "setup": "bun run scripts/ts-base.ts setup",
         "clean": "bun run scripts/ts-base.ts clean",
         "prepare": "lefthook install",
+        "bootstrap": "bun install --frozen-lockfile && TS_BASE_TEST_INTEGRATION=1 bun run scripts/ts-base.ts ensure-scaffold-installs",
         "start": "bun run src/index.ts",
         "dev": "bun --watch run src/index.ts",
         "pretest": "bun run scripts/ts-base.ts ensure-scaffold-installs",

@@ -51,11 +51,22 @@ interface CandidateBase {
     requiredConfirmation: true;
 }
 
+/** Human-reviewed copy evidence binding source snapshot, rendered output, and destination state. */
+export interface CopyEvidence {
+    /** SHA-256 of the classified source snapshot bytes. */
+    sourceDigest: string;
+    /** SHA-256 of the rendered output the proposal promises to write. */
+    outputDigest: string;
+    /** SHA-256 of the destination content reviewed, or null when the destination was absent. */
+    expectedDestinationDigest: string | null;
+}
+
 /** Classified copy candidate: a writable artifact that apply may copy verbatim. */
 export interface CopyCandidate extends CandidateBase {
     type: CopyCandidateKind;
     discoveryStrategy: 'copy';
     destinationPath: string;
+    copyEvidence?: CopyEvidence;
 }
 
 /** Where a code candidate's implementation lives after hand-port. */
@@ -162,4 +173,6 @@ export interface ApplyResult {
     applied: string[];
     skipped: string[];
     blocked: string[];
+    /** Actionable stale/legacy block messages; omitted when the batch has none. */
+    diagnostics?: string[];
 }

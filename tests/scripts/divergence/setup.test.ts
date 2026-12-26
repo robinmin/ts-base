@@ -9,7 +9,7 @@ afterAll(() => {
     logger.silent = _silentWas;
 });
 
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 
 /** Read + JSON.parse a file with the file path attached to any parse error,
  * so a fixture regression points at the file rather than at a bare SyntaxError. */
@@ -23,12 +23,12 @@ async function parseJsonFile(path: string): Promise<unknown> {
 }
 
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
     deriveScope,
-    normalizePromotedScopeImports,
     parseCleanupFlags,
     parseModeArg,
+    promoteLockfile,
     readPackageJson,
     writeLibExtras,
     writePackageJson,
@@ -146,53 +146,60 @@ describe('deriveScope', () => {
 });
 
 // ============================================================================
-// normalizePromotedScopeImports
+// promoteLockfile
 // ============================================================================
 
-describe('normalizePromotedScopeImports', () => {
-    const scope = 'myscope';
+/** Minimal scaffold lockfile text shared by the promotion fixtures. */
+function scaffoldLockText(version: 1 | 2 = 1, extra = ''): string {
+    return `{\n  "lockfileVersion": ${version},\n  "configVersion": 1,\n  "workspaces": {\n    "": { "name": "@SCOPE/root" },\n    "apps/app": { "name": "@SCOPE/app", "dependencies": { "@SCOPE/config": "workspace:*" } },\n    "packages/config": { "name": "@SCOPE/config" }\n${extra}  },\n  "packages": {\n    "@SCOPE/app": ["@SCOPE/app@workspace:apps/app"],\n    "@SCOPE/config": ["@SCOPE/config@workspace:packages/config"],\n    "zod": ["zod@4.6.7", "", {}, "sha512-abc"]\n  }\n}\n`;
+}
 
-    it('rewrites api type import ordering for @orpc/client block', () => {
-        const input =
-            `import type { planetContract } from '@${scope}/api';\n` +
-            `import { createORPCClient } from '@orpc/client';\n` +
-            `import { RPCLink } from '@orpc/client/fetch';\n` +
-            `import type { ContractRouterClient } from '@orpc/contract';`;
-        const result = normalizePromotedScopeImports(input, scope);
-        expect(result).toContain(
-            `import { createORPCClient } from '@orpc/client';\n` +
-                `import { RPCLink } from '@orpc/client/fetch';\n` +
-                `import type { ContractRouterClient } from '@orpc/contract';\n` +
-                `import type { planetContract } from '@${scope}/api';`,
-        );
+describe('promoteLockfile', () => {
+    it('preserves lockfile version and external package tuples while rewriting workspace identity', () => {
+        const text = `{\n  "lockfileVersion": 2,\n  "workspaces": {\n    "": { "name": "@SCOPE/root" },\n    "packages/lib": { "name": "@SCOPE/lib", "dependencies": { "@SCOPE/utils": "workspace:*" } }\n  },\n  "packages": {\n    "@SCOPE/lib": ["@SCOPE/lib@workspace:packages/lib"],\n    "@SCOPE/utils": ["@SCOPE/utils@workspace:packages/utils"],\n    "external": ["external@1.0.0", "https://registry", {}, "sha512-external"]\n  }\n}\n`;
+
+        const lock = JSON.parse(promoteLockfile(text, { name: '@aaa/starter', scope: 'aaa' })) as {
+            lockfileVersion: number;
+            workspaces: Record<string, { name: string; dependencies?: Record<string, string> }>;
+            packages: Record<string, unknown>;
+        };
+
+        expect(lock.lockfileVersion).toBe(2);
+        expect(lock.workspaces['']?.name).toBe('@aaa/starter');
+        expect(lock.workspaces['packages/lib']?.name).toBe('@aaa/lib');
+        expect(lock.workspaces['packages/lib']?.dependencies).toEqual({ '@aaa/utils': 'workspace:*' });
+        expect(lock.packages['@aaa/lib']).toEqual(['@aaa/lib@workspace:packages/lib']);
+        expect(Object.keys(lock.packages)).toContain('@aaa/utils');
+        // External tuple bytes (resolution + integrity) are untouched.
+        expect(lock.packages.external).toEqual(['external@1.0.0', 'https://registry', {}, 'sha512-external']);
+        expect(JSON.stringify(lock)).not.toContain('@SCOPE/');
     });
 
-    it('rewrites planet type + planet import ordering for @orpc/server block', () => {
-        const input =
-            `import type { Planet } from '@${scope}/api';\n` +
-            `import { planetContract } from '@${scope}/api';\n` +
-            `import { implement, ORPCError } from '@orpc/server';`;
-        const result = normalizePromotedScopeImports(input, scope);
-        expect(result).toContain(
-            `import { implement, ORPCError } from '@orpc/server';\n` +
-                `import type { Planet } from '@${scope}/api';\n` +
-                `import { planetContract } from '@${scope}/api';`,
-        );
+    it('removes a dropped workspace entry, its dependency edge and its locator', () => {
+        const lock = JSON.parse(
+            promoteLockfile(scaffoldLockText(1), {
+                name: 'demo',
+                scope: 'demo',
+                removeWorkspaces: ['packages/config'],
+            }),
+        ) as {
+            workspaces: Record<string, { dependencies?: Record<string, string> }>;
+            packages: Record<string, unknown>;
+        };
+
+        expect(Object.keys(lock.workspaces)).toEqual(['', 'apps/app']);
+        expect(lock.workspaces['apps/app']?.dependencies).toBeUndefined();
+        expect(lock.packages['@demo/config']).toBeUndefined();
+        expect(lock.packages['@demo/app']).toEqual(['@demo/app@workspace:apps/app']);
+        expect(lock.packages.zod).toEqual(['zod@4.6.7', '', {}, 'sha512-abc']);
     });
 
-    it('rewrites zod + oc import ordering for @orpc/contract block', () => {
-        const input = `import { z } from '@${scope}/utils';\nimport { oc } from '@orpc/contract';`;
-        const result = normalizePromotedScopeImports(input, scope);
-        expect(result).toContain(`import { oc } from '@orpc/contract';\nimport { z } from '@${scope}/utils';`);
-    });
-
-    it('is idempotent — already-normalized text unchanged', () => {
-        const input =
-            `import { createORPCClient } from '@orpc/client';\n` +
-            `import { RPCLink } from '@orpc/client/fetch';\n` +
-            `import type { ContractRouterClient } from '@orpc/contract';\n` +
-            `import type { planetContract } from '@${scope}/api';`;
-        expect(normalizePromotedScopeImports(input, scope)).toBe(input);
+    it('keeps workspace dependency edges for retained workspaces', () => {
+        const text = scaffoldLockText(1);
+        const lock = JSON.parse(promoteLockfile(text, { name: 'demo', scope: 'demo' })) as {
+            workspaces: Record<string, { dependencies?: Record<string, string> }>;
+        };
+        expect(lock.workspaces['apps/app']?.dependencies).toEqual({ '@demo/config': 'workspace:*' });
     });
 });
 
@@ -370,6 +377,7 @@ describe('runSetupDirect (app mode)', () => {
         await mkdir(join(root, 'src-app', 'packages', 'utils'), { recursive: true });
         await mkdir(join(root, 'src-app', 'tooling'), { recursive: true });
         await writeFile(join(root, 'src-app', 'package.json'), JSON.stringify({ name: 'ws-root' }));
+        await writeFile(join(root, 'src-app', 'bun.lock'), scaffoldLockText(1));
         await writeFile(join(root, 'src-app', 'apps', 'app', 'package.json'), JSON.stringify({ name: '@SCOPE/app' }));
         await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'index.ts'), '// app entry\n');
         await writeFile(
@@ -429,8 +437,11 @@ describe('runSetupDirect (app mode)', () => {
         expect(await Bun.file(join(root, 'AGENTS-app.md')).exists()).toBe(false);
         // ADR swapped
         expect(await Bun.file(join(root, 'docs', '00_ADR.md')).exists()).toBe(true);
-        // bun.lock removed
-        expect(await Bun.file(join(root, 'bun.lock')).exists()).toBe(false);
+        // bun.lock replaced by the transformed scaffold lockfile
+        const promotedLock = JSON.parse(await readFile(join(root, 'bun.lock'), 'utf-8')) as {
+            workspaces: Record<string, { name: string }>;
+        };
+        expect(promotedLock.workspaces['']?.name).toBe('my-test-app');
     });
 
     it('runs app-mode with --no-db and --no-config flags (workspace)', async () => {
@@ -475,6 +486,15 @@ describe('runSetupDirect (app mode)', () => {
         const utilsKey = Object.keys(appDeps).find((k) => k.endsWith('/utils'));
         expect(utilsKey).toBeDefined();
         expect(appDeps[utilsKey as string]).toBe('workspace:*');
+        // The lockfile graph drops the config workspace, its edge and its locator.
+        const promotedLock = JSON.parse(await readFile(join(root, 'bun.lock'), 'utf-8')) as {
+            workspaces: Record<string, { dependencies?: Record<string, string> }>;
+            packages: Record<string, unknown>;
+        };
+        expect(Object.keys(promotedLock.workspaces)).not.toContain('packages/config');
+        expect(promotedLock.workspaces['apps/app']?.dependencies).toBeUndefined();
+        expect(Object.keys(promotedLock.packages).some((k) => k.endsWith('/config'))).toBe(false);
+        expect(promotedLock.packages.zod).toEqual(['zod@4.6.7', '', {}, 'sha512-abc']);
         // app entry rewritten to minimal (no config import)
         const appIndex = await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).text();
         expect(appIndex).not.toContain('config');
@@ -531,6 +551,7 @@ describe('runSetupDirect (lib mode)', () => {
             join(root, 'src-lib', 'package.json'),
             JSON.stringify({ name: '@SCOPE/root', private: true, workspaces: ['packages/*'] }),
         );
+        await writeFile(join(root, 'src-lib', 'bun.lock'), scaffoldLockText(2));
         await writeFile(
             join(root, 'src-lib', 'packages', 'lib', 'package.json'),
             JSON.stringify({ name: '@SCOPE/lib', version: '0.0.0' }),
@@ -678,6 +699,7 @@ describe('runSetupDirect (cli mode)', () => {
             join(root, 'src-cli', 'package.json'),
             JSON.stringify({ name: 'cli-root', scripts: { setup: 'bun run setup', pretest: 'bun run pretest' } }),
         );
+        await writeFile(join(root, 'src-cli', 'bun.lock'), scaffoldLockText(1));
         await mkdir(join(root, '.github'), { recursive: true });
         for (const m of ['app', 'lib', 'cli', 'mono']) {
             await mkdir(join(root, '.github', `workflows-${m}`), { recursive: true });
@@ -799,6 +821,125 @@ describe('runSetupDirect (cli mode)', () => {
 });
 
 // ============================================================================
+// promotion preflight and recovery
+// ============================================================================
+
+/** Canonical snapshot of a fixture tree: paths, file bytes and symlink targets. */
+async function snapshotFixture(root: string): Promise<string> {
+    const rows: string[] = [];
+    async function walk(abs: string, rel: string): Promise<void> {
+        const entries = (await readdir(abs, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
+        for (const entry of entries) {
+            const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+            const childAbs = join(abs, entry.name);
+            if (entry.isSymbolicLink()) {
+                rows.push(`${childRel} -> ${await readlink(childAbs)}`);
+            } else if (entry.isDirectory()) {
+                rows.push(`${childRel}/`);
+                await walk(childAbs, childRel);
+            } else if (entry.isFile()) {
+                rows.push(`${childRel} = ${await readFile(childAbs, 'utf-8')}`);
+            }
+        }
+    }
+    await walk(root, '');
+    return rows.join('\n');
+}
+
+describe('promotion preflight and recovery', () => {
+    const tmpRoots: string[] = [];
+
+    async function tempDir(): Promise<string> {
+        const t = await mkdtemp(join(tmpdir(), 'setup-promotion-'));
+        tmpRoots.push(t);
+        return t;
+    }
+
+    afterAll(async () => {
+        await Promise.all(tmpRoots.map((t) => rm(t, { recursive: true, force: true })));
+    });
+
+    async function appFixture(): Promise<string> {
+        const root = await tempDir();
+        await mkdir(join(root, 'src-app', 'apps', 'app', 'src'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'packages', 'config'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'packages', 'utils'), { recursive: true });
+        await mkdir(join(root, 'src-app', 'tooling'), { recursive: true });
+        await writeFile(join(root, 'src-app', 'package.json'), JSON.stringify({ name: 'ws-root' }));
+        await writeFile(join(root, 'src-app', 'bun.lock'), scaffoldLockText(1));
+        await writeFile(join(root, 'src-app', 'apps', 'app', 'package.json'), JSON.stringify({ name: '@SCOPE/app' }));
+        await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'index.ts'), '// app entry\n');
+        await writeFile(join(root, 'package.json'), JSON.stringify({ name: 'fixture-app' }));
+        await mkdir(join(root, '.github'), { recursive: true });
+        for (const m of ['app', 'lib', 'cli', 'mono']) {
+            await mkdir(join(root, '.github', `workflows-${m}`), { recursive: true });
+            await writeFile(join(root, '.github', `workflows-${m}`, 'ci.yml'), `# ${m}\n`);
+            await writeFile(join(root, `AGENTS-${m}.md`), `# AGENTS ${m}\n`);
+        }
+        await mkdir(join(root, 'docs'), { recursive: true });
+        for (const m of ['app', 'lib', 'cli', 'mono']) {
+            await writeFile(join(root, 'docs', `00_ADR-${m}.md`), `# ADR ${m}\n`);
+        }
+        await mkdir(join(root, 'scripts'), { recursive: true });
+        for (const s of ['setup.ts', 'clean.ts', 'test-setup.ts', 'ensure-scaffold-installs.ts']) {
+            await writeFile(join(root, 'scripts', s), `// ${s}\n`);
+        }
+        await mkdir(join(root, '.claude', 'skills', 'example'), { recursive: true });
+        await writeFile(join(root, '.claude', 'skills', 'example', 'SKILL.md'), '# Example\n');
+        // Dangling symlinks prove restoration keeps their targets intact.
+        await symlink('/nonexistent/degit/cache/AGENTS.md', join(root, 'CLAUDE.md'));
+        await symlink('/nonexistent/degit/cache/AGENTS.md', join(root, 'GEMINI.md'));
+        return root;
+    }
+
+    async function stagingLeftovers(root: string): Promise<string[]> {
+        const prefix = `.${root.split('/').at(-1)}-setup-stage-`;
+        return (await readdir(dirname(root))).filter((name) => name.startsWith(prefix));
+    }
+
+    it('leaves the fixture intact when a scaffold input is missing', async () => {
+        const root = await appFixture();
+        await rm(join(root, 'src-app', 'packages'), { recursive: true, force: true });
+        const before = await snapshotFixture(root);
+
+        expect(await runSetupDirect('app', { noDb: false, noConfig: false }, root)).toBe(1);
+        expect(await snapshotFixture(root)).toBe(before);
+        expect(await stagingLeftovers(root)).toEqual([]);
+    });
+
+    it('leaves the fixture intact when a setup destination already exists', async () => {
+        const root = await appFixture();
+        await mkdir(join(root, '.github', 'workflows'), { recursive: true });
+        await writeFile(join(root, '.github', 'workflows', 'existing.yml'), 'name: existing\n');
+        const before = await snapshotFixture(root);
+
+        expect(await runSetupDirect('app', { noDb: false, noConfig: false }, root)).toBe(1);
+        expect(await snapshotFixture(root)).toBe(before);
+    });
+
+    it('restores the fixture after an injected mid-apply failure and succeeds on retry', async () => {
+        const root = await appFixture();
+        const before = await snapshotFixture(root);
+
+        const failed = await runSetupDirect('app', { noDb: false, noConfig: false }, root, {
+            beforePublish: (rel) => {
+                if (rel === 'package.json') {
+                    throw new Error('injected publish failure');
+                }
+            },
+        });
+        expect(failed).toBe(1);
+        expect(await snapshotFixture(root)).toBe(before);
+        expect(await stagingLeftovers(root)).toEqual([]);
+
+        expect(await runSetupDirect('app', { noDb: false, noConfig: false }, root)).toBe(0);
+        expect(await Bun.file(join(root, 'apps', 'app', 'src', 'index.ts')).exists()).toBe(true);
+        expect(await Bun.file(join(root, 'src-app')).exists()).toBe(false);
+        expect((await readPackageJson(root)).name).toBe('fixture-app');
+    });
+});
+
+// ============================================================================
 // runSetup — CLI entry point with args
 // ============================================================================
 
@@ -828,6 +969,7 @@ describe('runSetup (CLI entry)', () => {
             join(root, 'src-app', 'package.json'),
             JSON.stringify({ name: 'ws-root', scripts: { setup: 'bun run setup', pretest: 'bun run pretest' } }),
         );
+        await writeFile(join(root, 'src-app', 'bun.lock'), scaffoldLockText(1));
         await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'index.ts'), '// app\n');
         await mkdir(join(root, 'src-lib'));
         await mkdir(join(root, 'src-cli'));
