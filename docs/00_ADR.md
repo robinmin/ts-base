@@ -1,3 +1,15 @@
+---
+doc: 00_ADR
+owns: WHY — which cross-cutting decision was made, and the one-line reason
+authority: authoritative
+version: 1.0.0
+owner: maintainers
+updated_at: 2026-12-26
+read_before: any structural change
+edit_rules: 99 §6.1
+sync: [T1]
+---
+
 # Architecture Decision Record
 
 ## ADR-001: `ts-base` Owns Divergence and Convergence
@@ -113,10 +125,20 @@ Convergence can discover reusable code inside source projects. Some code belongs
 
 ## ADR-006: App Divergence Uses the Shared Workspace Promotion Path
 
-**Status:** Accepted · **Date:** 2026-07-16
+**Status:** Superseded by ADR-007 · **Date:** 2026-07-16
 
 **Decision.** App mode uses the same workspace promotion path as CLI and monorepo modes; library mode remains the only flat scaffold.
 
 **Why.** One workspace-aware promotion mechanism removes app-specific setup drift while preserving the library's single-package boundary.
 
 **Detail:** `docs/03_ARCHITECTURE.md` (Divergence Flow); `docs/00_ADR-app.md` (generated app architecture).
+
+## ADR-007: All Divergence Modes Use the Shared Workspace Promotion Path
+
+**Status:** Accepted · **Date:** 2026-12-26
+
+**Decision.** App, CLI, and monorepo modes keep the shared workspace promotion path, and library mode joins it: every mode promotes a Bun-workspaces layout; library keeps a single publishable `packages/lib` package.
+
+**Why.** One workspace-aware promotion mechanism removes the flat-library exception and its duplicated setup drift while preserving the library's single-package boundary.
+
+**Detail:** `docs/00_ADR-lib.md` (ADR-005); `docs/03_ARCHITECTURE.md` (Divergence Flow).
