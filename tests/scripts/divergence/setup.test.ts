@@ -445,8 +445,12 @@ describe('runSetupDirect (app mode)', () => {
                 dependencies: { '@SCOPE/config': 'workspace:*', '@SCOPE/utils': 'workspace:*' },
             }),
         );
-        // Add db.example.ts so we can verify --no-db stripping
         await writeFile(join(root, 'src-app', 'apps', 'app', 'src', 'db.example.ts'), '// db example\n');
+        await mkdir(join(root, 'src-app', 'apps', 'app', 'tests'), { recursive: true });
+        await writeFile(
+            join(root, 'src-app', 'apps', 'app', 'tests', 'db.example.test.ts'),
+            "import '../src/db.example';\n",
+        );
         // Add config package content
         await writeFile(
             join(root, 'src-app', 'packages', 'config', 'package.json'),
@@ -458,6 +462,7 @@ describe('runSetupDirect (app mode)', () => {
 
         // db.example.ts removed
         expect(await Bun.file(join(root, 'apps', 'app', 'src', 'db.example.ts')).exists()).toBe(false);
+        expect(await Bun.file(join(root, 'apps', 'app', 'tests', 'db.example.test.ts')).exists()).toBe(false);
         // config package removed
         expect(await Bun.file(join(root, 'packages', 'config')).exists()).toBe(false);
         // config dependency stripped from apps/app, other workspace deps retained
@@ -716,7 +721,7 @@ describe('runSetupDirect (cli mode)', () => {
         expect(code).toBe(0);
 
         const config = await Bun.file(join(root, '.spur', 'config.yaml')).text();
-        expect(config).toContain('name: @test/cli');
+        expect(Bun.YAML.parse(config)).toMatchObject({ name: '@test/cli' });
         expect(config).not.toContain('ts-base');
 
         // Coverage gate must watch the promoted layout, not the deleted scaffolds.

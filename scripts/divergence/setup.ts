@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readdir, rm, symlink } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { $ } from 'bun';
@@ -233,7 +234,10 @@ async function retargetSpurConfigName(root: string, name: string): Promise<void>
         return;
     }
     const text = await Bun.file(path).text();
-    await Bun.write(path, text.replace(/^name:.*$/m, `name: ${name}`));
+    await Bun.write(
+        path,
+        text.replace(/^name:.*$/m, () => `name: ${JSON.stringify(name)}`),
+    );
 }
 
 /** Retarget the coverage gate at the promoted layout — the template's per-scaffold include globs
@@ -278,6 +282,7 @@ async function setupWorkspace(root: string, mode: Mode, scope: string, flags?: C
     if (mode === 'app' && flags) {
         if (flags.noDb) {
             await rm(`${root}/apps/app/src/db.example.ts`, { force: true });
+            await rm(`${root}/apps/app/tests/db.example.test.ts`, { force: true });
         }
         if (flags.noConfig) {
             await rm(`${root}/packages/config`, { recursive: true, force: true });
@@ -324,22 +329,13 @@ async function repairAgentSymlinks(root: string): Promise<void> {
 /** Detect an existing template layout so `runSetup` / `runSetupDirect` can refuse
  * to clobber an already-initialized project. Checks both the flat layout (`src/`)
  * and the workspace layout (`apps/` or `packages/`). */
-async function hasInitializationFootprint(projectRoot: string): Promise<boolean> {
-    if (await Bun.file(`${projectRoot}/src/index.ts`).exists()) {
-        return true;
-    }
-    if (await Bun.file(`${projectRoot}/apps`).exists()) {
-        return true;
-    }
-    if (await Bun.file(`${projectRoot}/packages`).exists()) {
-        return true;
-    }
-    return false;
+function hasInitializationFootprint(projectRoot: string): boolean {
+    return ['src/index.ts', 'apps', 'packages'].some((path) => existsSync(join(projectRoot, path)));
 }
 
 /** Run the one-shot template initializer. */
 export async function runSetup(args: string[], projectRoot: string): Promise<number> {
-    if (await hasInitializationFootprint(projectRoot)) {
+    if (hasInitializationFootprint(projectRoot)) {
         fail(
             'Project already initialized (flat src/ or workspace apps/ or packages/ exists). Aborting to avoid clobbering work.',
         );
@@ -415,7 +411,7 @@ export async function runSetup(args: string[], projectRoot: string): Promise<num
  * All flags are explicit — no stdin prompt, no process.argv.
  */
 export async function runSetupDirect(mode: Mode, flags: CleanupFlags, projectRoot: string): Promise<number> {
-    if (await hasInitializationFootprint(projectRoot)) {
+    if (hasInitializationFootprint(projectRoot)) {
         fail('Project already initialized (flat src/ or workspace apps/ or packages/ exists).');
     }
 

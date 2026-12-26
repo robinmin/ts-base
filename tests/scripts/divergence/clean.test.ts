@@ -41,4 +41,15 @@ describe('clean', () => {
         const code = await runClean(root);
         expect(code).toBe(0);
     });
+
+    it('preserves all scaffold lockfiles', async () => {
+        const root = await tempDir();
+        const paths = ['src-app', 'src-cli', 'src-lib', 'src-monorepo'].map((dir) => join(root, dir, 'bun.lock'));
+        await Promise.all(paths.map((path) => Bun.write(path, 'locked\n')));
+
+        expect(await runClean(root)).toBe(0);
+        for (const path of paths) {
+            expect(await Bun.file(path).text()).toBe('locked\n');
+        }
+    });
 });

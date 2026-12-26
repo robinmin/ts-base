@@ -1,14 +1,7 @@
 import { access, rm } from 'node:fs/promises';
 import { logger } from '../lib/logger';
 
-const TARGETS = [
-    'src-cli/node_modules',
-    'src-cli/bun.lock',
-    'src-monorepo/node_modules',
-    'src-monorepo/bun.lock',
-    '.coverage',
-    'dist',
-];
+const TARGETS = ['src-cli/node_modules', 'src-monorepo/node_modules', '.coverage', 'dist'];
 
 /** Wipe scratch state from scaffolds and the repo root. */
 export async function runClean(projectRoot: string): Promise<number> {
