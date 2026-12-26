@@ -137,8 +137,8 @@ Convergence can discover reusable code inside source projects. Some code belongs
 
 **Status:** Accepted · **Date:** 2026-12-26
 
-**Decision.** App, CLI, and monorepo modes keep the shared workspace promotion path, and library mode joins it: every mode promotes a Bun-workspaces layout; library keeps a single publishable `packages/lib` package.
+**Decision.** App, CLI, monorepo, and library modes share the staged workspace promotion path: app/CLI/monorepo promote `apps/` and `packages/`, library promotes its single publishable `packages/lib` under a Bun-workspaces root.
 
-**Why.** One workspace-aware promotion mechanism removes the flat-library exception and its duplicated setup drift while preserving the library's single-package boundary.
+**Why.** The shared promotion and lockfile-transform mechanism matches every scaffold's actual workspace layout, removing the stale flat-library description and duplicated promotion drift while preserving the library's single-package boundary.
 
 **Detail:** `docs/00_ADR-lib.md` (ADR-005); `docs/03_ARCHITECTURE.md` (Divergence Flow).
